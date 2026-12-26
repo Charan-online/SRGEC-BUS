@@ -171,7 +171,7 @@ export default function Tracker(){
         </form>}
         {message && <p role="status">{message}</p>}
         {phase==='ready' && <>
-          <p>Starting shares this phone’s location and speed with the transport office and students assigned to this bus. GPS readings are retained for seven days.</p>
+          <p>Starting shares this phone’s location and speed with the transport office and students on this route. GPS readings are retained for seven days.</p>
           <button className={primary} onClick={start}>{existing?'Resume sharing':'Start sharing'}</button>
           {existing && <button className="underline" onClick={()=>stop()}>Close existing trip</button>}
           <button className="block underline" onClick={()=>location.reload()}>Change device</button>

@@ -27,12 +27,13 @@ function BusEditor({bus,save,buses}){
     const stops = rows.map((_,i)=>({
       name:form.get('name'+i),lat:Number(form.get('lat'+i)),lng:Number(form.get('lng'+i))
     }))
-    save('buses',{id,driver:form.get('driver'),capacity:Number(form.get('capacity')),enabled:form.has('enabled'),stops})
+    save('buses',{id,routeId:form.get('routeId').trim() || id,driver:form.get('driver'),capacity:Number(form.get('capacity')),enabled:form.has('enabled'),stops})
   }
   return <form onSubmit={submit}>
     <h2>{bus?'Edit '+bus.id:'Add a bus'}</h2>
     <div className="fields">
       <label>Bus ID<input name="id" required readOnly={!!bus} defaultValue={bus?.id} maxLength={64}/></label>
+      <label>Route ID (shared by buses on this route)<input name="routeId" maxLength={64} placeholder="Defaults to bus ID" defaultValue={bus?.routeId}/></label>
       <label>Driver<input name="driver" required defaultValue={bus?.driver} maxLength={100}/></label>
       <label>Capacity<input type="number" min="1" max="200" required name="capacity" defaultValue={bus?.capacity}/></label>
     </div>
@@ -55,7 +56,11 @@ function BusEditor({bus,save,buses}){
 function Students({records,buses,save}){
   const [selected,setSelected] = useState('')
   const [search,setSearch] = useState('')
-  const bus = buses.find(b=>b.id===selected)
+  const routes=new Map()
+  for(const b of buses.filter(b=>b.enabled)){
+    if(!routes.has(b.routeId)) routes.set(b.routeId,new Set())
+    for(const stop of b.stops) routes.get(b.routeId).add(stop.name)
+  }
   const submit = path=>async e=>{
     e.preventDefault()
     const form = e.currentTarget
@@ -77,15 +82,15 @@ function Students({records,buses,save}){
       <button className="primary">Create account</button>
     </form>
     <form onSubmit={submit('assign')}>
-      <h2>Assign or change a stop</h2>
+      <h2>Choose a route and boarding stop</h2>
       <div className="fields">
         <label>Student ID<input list="students" name="student" required/></label>
         <datalist id="students">{records.students.filter(s=>!records.suspended.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</datalist>
-        <label>Bus<select name="bus" required value={selected} onChange={e=>setSelected(e.target.value)}>
-          <option value="">Choose bus</option>{buses.filter(b=>b.enabled).map(b=><option key={b.id}>{b.id}</option>)}
+        <label>Route<select name="bus" required value={selected} onChange={e=>setSelected(e.target.value)}>
+          <option value="">Choose route</option>{Array.from(routes.keys(),id=><option key={id}>{id}</option>)}
         </select></label>
         <label>Boarding stop<select name="stop" required key={selected}><option value="">Choose stop</option>
-          {bus?.stops.map(s=><option key={s.name}>{s.name}</option>)}</select></label>
+          {Array.from(routes.get(selected) || [],name=><option key={name}>{name}</option>)}</select></label>
       </div>
       <button className="primary">Save assignment</button>
     </form>
@@ -96,7 +101,7 @@ function Students({records,buses,save}){
         <div className="line" key={s.id}><strong>{s.name} · {s.id}</strong>
           {records.suspended.includes(s.id)
             ? <button onClick={()=>confirm('Restore access for '+s.id+' using their current password?') && save('suspend',{id:s.id,suspend:false})}>Restore access</button>
-            : <button onClick={()=>confirm('Suspend '+s.id+', sign out all sessions and remove all assigned seats?') && save('suspend',{id:s.id,suspend:true})}>Suspend access</button>}
+            : <button onClick={()=>confirm('Suspend '+s.id+', sign out all sessions and remove all route access?') && save('suspend',{id:s.id,suspend:true})}>Suspend access</button>}
           {records.assignments.filter(a=>a.student===s.id).map(a=><button key={a.bus}
             onClick={()=>confirm('Remove '+s.id+' from '+a.bus+'?') && save('assign',{...a,stop:null})}>
             {a.bus} · {a.stop} · Remove</button>)}
@@ -214,7 +219,7 @@ export default function App(){
           {buses.map(b=><section key={b.id}>
             <div className="line"><h2>{b.id}</h2><strong>{failure?'Unknown':b.status}</strong></div>
             <p>{b.stops.map(s=>s.name).join(' → ')}</p>
-            <p>{b.driver} · {records.assignments.filter(a=>a.bus===b.id).length} of {b.capacity} seats assigned</p>
+            <p>{b.driver} · Route {b.routeId} / Capacity {b.capacity}</p>
             {!failure && b.location && <p>{b.location.speed==null?'Speed unavailable':b.location.speed+' km/h'} · {b.location.lat}, {b.location.lng} · {when(b.at)}</p>}
             <div className="actions">
               <button disabled={!!b.trip} onClick={()=>open('Add bus',b)}>Edit route</button>

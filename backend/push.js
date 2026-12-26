@@ -45,7 +45,7 @@ module.exports = function notifications(app,db,sessionId,send=webpush.sendNotifi
     res.sendStatus(204)
   })
   const recipients=db.prepare(`SELECT p.*,a.stop FROM subscribers p JOIN sessions s ON s.digest=p.sid
-    LEFT JOIN assignments a ON a.student=s.user_id AND a.bus=?
+    LEFT JOIN eligible a ON a.student=s.user_id AND a.bus=?
     WHERE s.expires>? AND (? IS NULL OR a.stop IS NOT NULL)`)
   const claim=db.prepare('INSERT OR IGNORE INTO reminders VALUES(?,?)')
   const pending=[]
@@ -75,7 +75,7 @@ module.exports = function notifications(app,db,sessionId,send=webpush.sendNotifi
       if(trip){
         const eta=stops.find(s=>s.name===row.stop)?.etaMinutes
         if(eta==null || eta>row.minutes || !claim.run(row.sid,trip).changes) continue
-        message={title:'Bus approaching',body:'Your bus is about '+Math.max(1,eta)+' min away. Check tracking.',path:'/tracking'}
+        message={title:'Bus approaching',body:'Bus '+bus+' is about '+Math.max(1,eta)+' min away. Check tracking.',path:'/tracking'}
       }
       pending.push({row,trip,message,until:trip?at+45000:Date.now()+3600000})
     }

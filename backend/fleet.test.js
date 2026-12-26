@@ -52,7 +52,12 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   const fleet = ()=>call('fleet',student)
   assert.equal((await fleet()).buses.length,0)
   await call('admin/assign',admin,{student:'s1',bus:'B1',stop:'A'},204)
-  await call('admin/assign',admin,{student:'s2',bus:'B1',stop:'A'},409)
+  await call('admin/assign',admin,{student:'s2',bus:'B1',stop:'A'},204)
+  await call('admin/buses',admin,{...bus,id:'B3',routeId:'B1'},204)
+  await call('admin/buses',admin,{...bus,id:'B4',routeId:'B1',stops:[{...stops[0],name:'Other'},stops[1]]},204)
+  assert.deepEqual((await fleet()).buses.map(b=>b.id),['B1','B3'])
+  await call('admin/buses',admin,{...bus,id:'B3',routeId:'B1',enabled:false},204)
+  assert.deepEqual((await fleet()).buses.map(b=>b.id),['B1'])
   const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/example',
     keys:{p256dh:webpush.generateVAPIDKeys().publicKey,auth:require('node:crypto').randomBytes(16).toString('base64url')}}
   await call('push',student,{subscription,minutes:5},204)

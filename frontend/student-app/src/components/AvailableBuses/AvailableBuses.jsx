@@ -1,12 +1,13 @@
 ﻿import { useBus } from '../../hooks/useBus'
 export default function AvailableBuses(){
   const {bus,buses,select} = useBus()
-  if (!bus) return <section className="panel"><h2>No bus assigned</h2>Contact the transport office to check your assignment.</section>
+  if (!bus) return <section className="panel"><h2>No bus available</h2>Contact the transport office to check your route and boarding stop.</section>
   return <section className="panel">
+    {bus.stop && <p className="mb-3">Route {bus.routeId}. Choose any listed bus serving your stop. Seats are not reserved.</p>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label className="font-semibold">Bus
         <select className="ml-3 max-w-52 rounded-xl border border-slate-300 p-2" value={bus.id} onChange={e=>select(e.target.value)}>
-          {buses.map(b=><option key={b.id}>{b.id}</option>)}
+          {buses.map(b=><option key={b.id}>{b.id} / {b.status}</option>)}
         </select>
       </label>
       <span className={bus.location?'text-emerald-700 font-bold':'text-slate-600'}>{bus.status}</span>

@@ -15,6 +15,16 @@ function closeAbandoned(db,now) {
 }
 
 function setup(db) {
+  // Keep the legacy column name for compatibility. It now stores a route ID.
+  if(db.prepare("PRAGMA foreign_key_list(assignments)").all().some(k=>k.table==='buses')){
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE assignments RENAME TO previous_enrollments;
+      CREATE TABLE assignments(student TEXT REFERENCES users(id) ON DELETE CASCADE,
+        bus TEXT NOT NULL,stop TEXT NOT NULL,PRIMARY KEY(student,bus));
+      INSERT INTO assignments SELECT student,bus,stop FROM previous_enrollments;
+      DROP TABLE previous_enrollments;
+      COMMIT;`)
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS buses (
       id TEXT PRIMARY KEY, driver TEXT NOT NULL, capacity INTEGER NOT NULL,
@@ -22,9 +32,15 @@ function setup(db) {
     );
     CREATE TABLE IF NOT EXISTS assignments (
       student TEXT REFERENCES users(id) ON DELETE CASCADE,
-      bus TEXT REFERENCES buses(id) ON DELETE CASCADE,
+      bus TEXT NOT NULL,
       stop TEXT NOT NULL, PRIMARY KEY(student,bus)
     );
+    CREATE TABLE IF NOT EXISTS bus_routes(bus TEXT PRIMARY KEY REFERENCES buses(id) ON DELETE CASCADE,route TEXT NOT NULL);
+    CREATE VIEW IF NOT EXISTS routed AS SELECT b.*,coalesce(r.route,b.id) AS routeId
+      FROM buses b LEFT JOIN bus_routes r ON r.bus=b.id;
+    CREATE VIEW IF NOT EXISTS eligible AS SELECT a.student,b.id AS bus,a.stop
+      FROM routed b JOIN assignments a ON a.bus=b.routeId
+      WHERE b.enabled=1 AND EXISTS(SELECT 1 FROM json_each(b.stops) j WHERE json_extract(j.value,'$.name')=a.stop);
     CREATE INDEX IF NOT EXISTS assigned_bus ON assignments(bus);
     CREATE TABLE IF NOT EXISTS trips (
       id INTEGER PRIMARY KEY, bus TEXT REFERENCES buses(id), started INTEGER NOT NULL,
@@ -143,9 +159,9 @@ function fleet(app,db) {
     const now = Date.now()
     const admin = req.user.role === 'admin'
     const buses = db.prepare(`
-      SELECT b.id,b.driver,b.capacity,COALESCE(t.stops,b.stops) AS stops,b.enabled,b.device IS NOT NULL AS paired,
+      SELECT b.id,b.routeId,b.driver,b.capacity,COALESCE(t.stops,b.stops) AS stops,b.enabled,b.device IS NOT NULL AS paired,
         a.stop,t.id AS trip,t.started,t.reached,f.at,f.lat,f.lng,NULLIF(f.speed,-1) AS speed
-      FROM buses b LEFT JOIN assignments a ON a.bus=b.id AND a.student=?
+      FROM routed b LEFT JOIN eligible a ON a.bus=b.id AND a.student=?
       LEFT JOIN trips t ON t.bus=b.id AND t.ended IS NULL
       LEFT JOIN fixes f ON f.trip=t.id AND f.at=(SELECT MAX(at) FROM fixes WHERE trip=t.id)
       WHERE ? OR (a.student IS NOT NULL AND b.enabled=1) ORDER BY b.id
@@ -162,7 +178,7 @@ function fleet(app,db) {
       return bus
     })
     const notices = db.prepare(`SELECT * FROM notices WHERE ? OR bus IS NULL OR bus IN
-      (SELECT bus FROM assignments WHERE student=?) ORDER BY id DESC LIMIT 50`).all(Number(admin),req.user.id)
+      (SELECT bus FROM eligible WHERE student=?) ORDER BY id DESC LIMIT 50`).all(Number(admin),req.user.id)
     res.json({buses,notices,now,viewer:req.user.id,role:req.user.role})
   })
   app.use('/api/admin',(req,res,next)=>req.user.role==='admin'?next():reject(res,'Admin access required',403))
@@ -177,19 +193,28 @@ function fleet(app,db) {
   })
   app.post('/api/admin/buses',(req,res)=>{
     const {id,driver,capacity,stops,enabled=true} = req.body || {}
-    if (!validId(id) || !label(driver) || !Number.isInteger(capacity) || capacity<1 || capacity>200 ||
+    const old=db.prepare('SELECT routeId FROM routed WHERE id=?').get(id)?.routeId
+    const routeId=req.body?.routeId || old || id
+    if (!validId(routeId) || !validId(id) || !label(driver) || !Number.isInteger(capacity) || capacity<1 || capacity>200 ||
         typeof enabled!=='boolean' || !Array.isArray(stops) || stops.length<2 || stops.length>100 ||
         stops.some(s=>!point(s)||!label(s.name)) || new Set(stops.map(s=>s.name.trim())).size!==stops.length)
       return reject(res,'Enter a bus ID, driver, capacity and at least two distinct named stops with coordinates')
     if (db.prepare('SELECT id FROM trips WHERE bus=? AND ended IS NULL').get(id))
       return reject(res,'End the active trip before editing this bus',409)
-    const assigned = db.prepare('SELECT stop FROM assignments WHERE bus=?').all(id)
+    const assigned = db.prepare('SELECT DISTINCT stop FROM assignments WHERE bus=?').all(old??id)
     const route = stops.map(({name,lat,lng})=>({name:name.trim(),lat,lng}))
-    if (assigned.length>capacity || assigned.some(a=>!route.some(s=>s.name===a.stop)))
+    const alternatives=db.prepare('SELECT stops FROM routed WHERE routeId=? AND id<>?').all(old??id,id)
+      .flatMap(b=>JSON.parse(b.stops))
+    if (old && assigned.some(a=>![...alternatives,...(old===routeId?route:[])].some(s=>s.name===a.stop)))
       return reject(res,'Update affected student assignments first',409)
+    db.exec("BEGIN IMMEDIATE")
+    try {
     db.prepare(`INSERT INTO buses(id,driver,capacity,stops,enabled) VALUES(?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET driver=excluded.driver,capacity=excluded.capacity,
       stops=excluded.stops,enabled=excluded.enabled`).run(id,driver.trim(),capacity,JSON.stringify(route),Number(enabled))
+    db.prepare("INSERT OR REPLACE INTO bus_routes VALUES(?,?)").run(id,routeId)
+    db.exec("COMMIT")
+    } catch(error){db.exec("ROLLBACK");throw error}
     res.sendStatus(204)
   })
   app.post('/api/admin/device',(req,res)=>{
@@ -209,12 +234,10 @@ function fleet(app,db) {
       db.prepare('DELETE FROM assignments WHERE student=? AND bus=?').run(key,bus)
       return res.sendStatus(204)
     }
-    const row = db.prepare('SELECT * FROM buses WHERE id=? AND enabled=1').get(bus)
-    if (!row || !JSON.parse(row.stops).some(s=>s.name===stop) ||
+    const row = db.prepare('SELECT stops FROM routed WHERE routeId=? AND enabled=1').all(bus).flatMap(b=>JSON.parse(b.stops))
+    if (!row.some(s=>s.name===stop) ||
         !db.prepare("SELECT id FROM users WHERE id=? AND role='student' AND NOT EXISTS (SELECT 1 FROM suspended WHERE student=id)").get(key))
       return reject(res,'Check student, bus and stop')
-    if (db.prepare('SELECT count(*) AS n FROM assignments WHERE bus=? AND student<>?').get(bus,key).n>=row.capacity)
-      return reject(res,'Bus is full',409)
     db.prepare('INSERT OR REPLACE INTO assignments VALUES (?,?,?)').run(key,bus,stop)
     res.sendStatus(204)
   })
