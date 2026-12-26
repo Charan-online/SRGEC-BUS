@@ -43,11 +43,26 @@ export default function Tracker(){
     return ()=>{window.removeEventListener('pagehide',leave);current.current?.abort()}
   },[])
 
+  async function login(event){
+    event.preventDefault()
+    const body=JSON.stringify(Object.fromEntries(new FormData(event.currentTarget)))
+    event.currentTarget.reset()
+    setPhase('checking')
+    try {
+      const response=await fetch('/api/driver/login',{method:'POST',body,headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000)})
+      const data=await response.json()
+      if(!response.ok) throw Error(data.error)
+      await identify(data.token)
+    }catch{setPhase('pair');setMessage('Unable to sign in. Check credentials and bus availability.')}
+  }
   async function pair(event){
     event.preventDefault()
     const token = new FormData(event.currentTarget).get('token').trim()
     if(!/^[a-f0-9]{64}$/.test(token)) return setMessage('Enter a valid 64-character device token.')
     event.currentTarget.reset()
+    await identify(token)
+  }
+  async function identify(token){
     setPhase('checking')
     setMessage('Checking device…')
     try {
@@ -163,6 +178,11 @@ export default function Tracker(){
       <h1>Vehicle tracker</h1>
       <section className="panel space-y-5 wrap-anywhere">
         {bus && <h2>Bus {bus}</h2>}
+        {phase==='pair' && <form onSubmit={login} className="space-y-3">
+          <label>Driver ID<input className="block border rounded p-2 w-full" name="id" required/></label>
+          <label>Password<input className="block border rounded p-2 w-full" name="password" type="password" required/></label>
+          <button className={primary}>Driver sign in</button>
+        </form>}
         {phase==='pair' && <form className="space-y-4" onSubmit={pair}>
           <label className="block font-semibold">Device token
             <input type="password" required name="token" autoComplete="off" className="block mt-2 rounded-xl border border-slate-300 p-3 w-full"/>

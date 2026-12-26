@@ -68,6 +68,7 @@ function createApp(db, secure = process.env.NODE_ENV === 'production',pushTransp
     res.json(lookup.get(sessionId(req),Date.now()) || null)
   })
   require('./fleet').devices(app,db)
+  require('./administration').setup(app,db,hashes)
   app.use('/api',(req,res,next) => {
     req.user = lookup.get(sessionId(req),Date.now())
     if (!req.user) return res.status(401).json({error:'Please sign in again.'})
@@ -75,6 +76,7 @@ function createApp(db, secure = process.env.NODE_ENV === 'production',pushTransp
   })
   app.get('/api/auth/me',(req,res) => res.json(req.user))
   app.locals.notify = require('./push')(app,db,sessionId,pushTransport)
+  require('./administration').admin(app,db)
   require('./fleet').fleet(app,db)
   require('./office')(app,db)
   require('./accounts')(app,db,{cookie,hashes,sessionId,lookup})

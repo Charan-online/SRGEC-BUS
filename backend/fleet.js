@@ -100,7 +100,8 @@ function devices(app,db) {
   const latest = db.prepare('SELECT at,lat,lng,speed FROM fixes WHERE trip=? ORDER BY at DESC LIMIT 1')
   app.post('/api/gps/:action',(req,res)=>{
     const token = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
-    const bus = token && db.prepare('SELECT id,stops FROM buses WHERE device=? AND enabled=1').get(digest(token))
+    const bus = token && (db.prepare('SELECT id,stops FROM buses WHERE device=? AND enabled=1').get(digest(token)) ||
+      db.prepare('SELECT b.id,b.stops FROM drivers d JOIN buses b ON b.id=d.bus WHERE d.token=? AND d.expires>? AND b.enabled=1').get(digest(token),Date.now()))
     if (!bus) return reject(res,'Unknown or disabled device',401)
     const action = req.params.action
     const now = Date.now()
@@ -181,7 +182,6 @@ function fleet(app,db) {
       (SELECT bus FROM eligible WHERE student=?) ORDER BY id DESC LIMIT 50`).all(Number(admin),req.user.id)
     res.json({buses,notices,now,viewer:req.user.id,role:req.user.role})
   })
-  app.use('/api/admin',(req,res,next)=>req.user.role==='admin'?next():reject(res,'Admin access required',403))
   app.post('/api/admin/skip',(req,res)=>{
     const {trip,index} = req.body || {}
     if(!Number.isSafeInteger(trip) || !Number.isInteger(index) || index<0)

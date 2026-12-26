@@ -1,10 +1,11 @@
-﻿import {useEffect,useState} from 'react'
+﻿import {Drivers,Import,Report,RouteMap} from './Tools'
+import {useEffect,useState} from 'react'
 import './App.css'
 
 const when = value => new Date(value).toLocaleString('en-IN')
 async function api(path,body,signal) {
   const response = await fetch('/api/'+path,{
-    signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000),
+    signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(path==='admin/import'?120000:12000),
     ...(body && {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   })
   if ([401,403].includes(response.status)) {
@@ -39,10 +40,11 @@ function BusEditor({bus,save,buses}){
     </div>
     <label className="check"><input type="checkbox" name="enabled" defaultChecked={bus?!!bus.enabled:true}/> In service</label>
     <h3>Stops in travel order</h3>
+    <RouteMap rows={rows} setRows={setRows}/>
     {rows.map((row,i)=><div className="fields" key={i}>
-      <label>Stop {i+1}<input required name={'name'+i} defaultValue={row.name} maxLength={100}/></label>
+      <label>Stop {i+1}<input required name={'name'+i} value={row.name??''} onChange={e=>setRows(rows.map((r,k)=>k===i?{...r,name:e.target.value}:r))} maxLength={100}/></label>
       {['lat','lng'].map((axis,j)=><label key={axis}>{j?'Longitude':'Latitude'}
-        <input required type="number" step="any" min={j?-180:-90} max={j?180:90} name={axis+i} defaultValue={row[axis]}/>
+        <input required type="number" step="any" min={j?-180:-90} max={j?180:90} name={axis+i} value={row[axis]??''} onChange={e=>setRows(rows.map((r,k)=>k===i?{...r,[axis]:e.target.value}:r))}/>
       </label>)}
     </div>)}
     <div className="actions">
@@ -202,7 +204,7 @@ export default function App(){
         location.replace('/')} catch {setMessage('Could not sign out. Retry.')}}}>Sign out</button>
     </div></header>
     <main>
-      <nav>{['Fleet','Add bus','Students','Alerts','Trips'].map(name=>
+      <nav>{['Fleet','Add bus','Students','Alerts','Trips','Drivers','Audit'].map(name=>
         <button key={name} aria-pressed={tab===name} onClick={()=>open(name)}>{name}</button>)}</nav>
       {message && <p role="status">{message}</p>}
       {token && <section><h2>Device token · Save securely now</h2><p>Open /tracker/ on the vehicle phone and enter the token after the bus ID.</p><code>{token}</code> <button onClick={()=>setToken('')}>Hide</button></section>}
@@ -236,6 +238,10 @@ export default function App(){
         </>}
         {tab==='Add bus' && <BusEditor bus={edit} key={edit?.id || ''} buses={buses} save={save}/>}
         {tab==='Students' && <Students buses={buses} records={records} save={save}/>}
+        {tab==='Students' && <Import save={save}/>}
+        {tab==='Drivers' && <Drivers records={records} buses={buses} save={save}/>}
+        {tab==='Trips' && <Report api={api} buses={buses}/>}
+        {tab==='Audit' && <section><h2>Latest 200 admin actions</h2>{records.audit.map(a=><p key={a.id}>{when(a.at)} / {a.actor} / {a.action} / {a.target} / HTTP {a.status}</p>)}</section>}
         {tab==='Alerts' && <>
           <form onSubmit={async e=>{
             e.preventDefault()

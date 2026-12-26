@@ -8,7 +8,9 @@ function office(app,db) {
     const trips = db.prepare('SELECT id,bus,started,ended,stops FROM trips ORDER BY id DESC LIMIT 100').all()
       .map(({stops,...trip})=>({...trip,observed:JSON.parse(stops).filter(stop=>stop.observedAt).length}))
     const suspended = db.prepare('SELECT student FROM suspended').all().map(row=>row.student)
-    res.json({students,assignments,trips,suspended})
+    const drivers=db.prepare('SELECT id,name,bus FROM drivers ORDER BY id').all()
+    const audit=db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 200').all()
+    res.json({students,assignments,trips,suspended,drivers,audit})
   })
 
   app.post('/api/admin/students',async (req,res)=>{
