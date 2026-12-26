@@ -1,3 +1,4 @@
+const service=require('./service')
 ﻿const {createHash, randomBytes} = require('node:crypto')
 const {validId} = require('./db')
 const digest = value => createHash('sha256').update(value).digest('hex')
@@ -97,6 +98,7 @@ function estimate(db,row,bus){
 
 function devices(app,db) {
   setup(db)
+  service.setup(db)
   const latest = db.prepare('SELECT at,lat,lng,speed FROM fixes WHERE trip=? ORDER BY at DESC LIMIT 1')
   app.post('/api/gps/:action',(req,res)=>{
     const token = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
@@ -111,9 +113,11 @@ function devices(app,db) {
       trip = null
     }
     if (action === 'identify') return res.json({bus:bus.id,trip:trip?.id ?? null})
+    const plan=db.prepare('SELECT * FROM service WHERE bus=?').get(bus.id)
     if (action === 'start') {
+      if(plan?.cancelled) return reject(res,'Service cancelled',409)
       if (trip) return res.json({trip:trip.id,started:trip.started})
-      const result = db.prepare('INSERT INTO trips(bus,started,stops) VALUES(?,?,?)').run(bus.id,now,bus.stops)
+      const result = db.prepare('INSERT INTO trips(bus,started,stops) VALUES(?,?,?)').run(bus.id,now,plan?.direction==='return'?JSON.stringify(JSON.parse(bus.stops).reverse()):bus.stops)
       return res.status(201).json({trip:result.lastInsertRowid,started:now})
     }
     if (!trip || req.body?.trip !== trip.id) return reject(res,'Trip is not active',409)
@@ -138,6 +142,12 @@ function devices(app,db) {
     const near = p => next<stops.length && distance(p,stops[next])<=0.08 &&
       stops.every((other,i)=>i===next || distance(p,other)>distance(p,stops[next])+0.015)
     if (last && at-last.at<=20000 && near(last) && near(req.body)) reached=next
+    // Recover one missed stop only after a recorded signal gap and two distinct fixes.
+    if(last && reached===trip.reached && next+1<stops.length && at-last.at<=20000){
+      const prior=db.prepare('SELECT at FROM fixes WHERE trip=? AND at<? ORDER BY at DESC LIMIT 1').get(trip.id,last.at)
+      const close=p=>distance(p,stops[next+1])<=0.08 && stops.every((other,i)=>i===next+1 || distance(p,other)>0.12)
+      if(prior && last.at-prior.at>=45000 && close(last) && close(req.body)) reached=next+1
+    }
     db.exec('BEGIN IMMEDIATE')
     try {
       db.prepare('INSERT INTO fixes VALUES (?,?,?,?,?)').run(trip.id,at,lat,lng,speed ?? -1)
@@ -151,25 +161,28 @@ function devices(app,db) {
       throw error
     }
     res.sendStatus(204)
+    if(plan?.direction==='return'||db.prepare('SELECT 1 FROM loads JOIN buses ON buses.id=? WHERE trip=? AND updated>? AND passengers>=capacity').get(bus.id,trip.id,now-300000)) return
     app.locals.notify(bus.id,trip.id,()=>estimate(db,{id:bus.id,trip:trip.id,at,reached},{location:{lat,lng},stops}),at)
   })
 }
 
 function fleet(app,db) {
+  service.manage(app,db)
   app.get('/api/fleet',(req,res)=>{
     const now = Date.now()
     const admin = req.user.role === 'admin'
     const buses = db.prepare(`
-      SELECT b.id,b.routeId,b.driver,b.capacity,COALESCE(t.stops,b.stops) AS stops,b.enabled,b.device IS NOT NULL AS paired,
+      SELECT coalesce(s.direction,'college') AS direction, s.departure,s.cancelled,l.updated AS countedAt,l.passengers,b.id,b.routeId,b.driver,b.capacity,COALESCE(t.stops,b.stops) AS stops,b.enabled,b.device IS NOT NULL AS paired,
         a.stop,t.id AS trip,t.started,t.reached,f.at,f.lat,f.lng,NULLIF(f.speed,-1) AS speed
       FROM routed b LEFT JOIN eligible a ON a.bus=b.id AND a.student=?
       LEFT JOIN trips t ON t.bus=b.id AND t.ended IS NULL
+      LEFT JOIN service s ON s.bus=b.id LEFT JOIN loads l ON l.trip=t.id
       LEFT JOIN fixes f ON f.trip=t.id AND f.at=(SELECT MAX(at) FROM fixes WHERE trip=t.id)
       WHERE ? OR (a.student IS NOT NULL AND b.enabled=1) ORDER BY b.id
     `).all(req.user.id,Number(admin)).map(row=>{
       const {lat,lng,speed,...bus} = row
       bus.stops = JSON.parse(row.stops)
-      bus.status = !row.enabled ? 'Disabled' : !row.trip ? 'Idle' :
+      bus.status = !row.enabled ? 'Disabled' : row.cancelled ? 'Cancelled' : !row.trip ? 'Idle' :
         !row.at || now-row.at>=freshFor ? 'Offline' : 'Live'
       if (bus.status==='Live') {
         bus.location = {lat,lng,speed}
@@ -194,6 +207,10 @@ function fleet(app,db) {
   app.post('/api/admin/buses',(req,res)=>{
     const {id,driver,capacity,stops,enabled=true} = req.body || {}
     const old=db.prepare('SELECT routeId FROM routed WHERE id=?').get(id)?.routeId
+    const plan=db.prepare('SELECT * FROM service WHERE bus=?').get(id)
+    const {direction=plan?.direction??'college',departure=plan?.departure??''}=req.body
+    if(!['college','return'].includes(direction)||typeof departure!=='string'||(departure&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(departure)))
+      return reject(res,'Check direction and departure')
     const routeId=req.body?.routeId || old || id
     if (!validId(routeId) || !validId(id) || !label(driver) || !Number.isInteger(capacity) || capacity<1 || capacity>200 ||
         typeof enabled!=='boolean' || !Array.isArray(stops) || stops.length<2 || stops.length>100 ||
@@ -207,15 +224,13 @@ function fleet(app,db) {
       .flatMap(b=>JSON.parse(b.stops))
     if (old && assigned.some(a=>![...alternatives,...(old===routeId?route:[])].some(s=>s.name===a.stop)))
       return reject(res,'Update affected student assignments first',409)
-    db.exec("BEGIN IMMEDIATE")
-    try {
+    service.change(db,req,res,()=>{
     db.prepare(`INSERT INTO buses(id,driver,capacity,stops,enabled) VALUES(?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET driver=excluded.driver,capacity=excluded.capacity,
       stops=excluded.stops,enabled=excluded.enabled`).run(id,driver.trim(),capacity,JSON.stringify(route),Number(enabled))
     db.prepare("INSERT OR REPLACE INTO bus_routes VALUES(?,?)").run(id,routeId)
-    db.exec("COMMIT")
-    } catch(error){db.exec("ROLLBACK");throw error}
-    res.sendStatus(204)
+    db.prepare('INSERT INTO service(bus,direction,departure) VALUES(?,?,?) ON CONFLICT(bus) DO UPDATE SET direction=excluded.direction,departure=excluded.departure').run(id,direction,departure)
+    })
   })
   app.post('/api/admin/device',(req,res)=>{
     const {id,revoke=false} = req.body || {}

@@ -1,13 +1,25 @@
-﻿import { useBus } from '../../hooks/useBus'
+import {boarding,seats} from '../../context/boarding'
+import { useBus } from '../../hooks/useBus'
 export default function AvailableBuses(){
-  const {bus,buses,select} = useBus()
+  const {bus,buses,select,choices,now} = useBus()
   if (!bus) return <section className="panel"><h2>No bus available</h2>Contact the transport office to check your route and boarding stop.</section>
   return <section className="panel">
-    {bus.stop && <p className="mb-3">Route {bus.routeId}. Choose any listed bus serving your stop. Seats are not reserved.</p>}
+    {bus.stop && <p className="mb-3">Route {bus.routeId}. Seats are not reserved.</p>}
+    {bus.stop && <div className="mb-4 space-y-2">
+      <h2>To college</h2>
+      {!choices.length && <p>No approaching pickup confirmed.</p>}
+      {choices.map((b,i)=>{
+        const stop=b.stops.find(s=>s.name===b.stop)
+        return <button key={b.id} type="button" onClick={()=>select(b.id)} className="block rounded-xl bg-blue-50 p-3 w-full text-left text-blue-900">
+          <strong>{i?'Alternative':'Recommended'} / {b.id}</strong> at {b.stop} / {stop.etaMinutes==null?stop.distanceKm+' km':stop.etaMinutes+' min'} / {seats(b,now)==null?'Seats unknown':seats(b,now)+' seats reported free'}
+        </button>
+      })}
+      <p>Bus {bus.id} / {boarding(bus,now)} {bus.departure && '/ Daily '+bus.departure+' IST'}</p>
+    </div>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label className="font-semibold">Bus
         <select className="ml-3 max-w-52 rounded-xl border border-slate-300 p-2" value={bus.id} onChange={e=>select(e.target.value)}>
-          {buses.map(b=><option key={b.id}>{b.id} / {b.status}</option>)}
+          {buses.map(b=><option key={b.id}>{b.id} / {b.stop?boarding(b,now):b.status}</option>)}
         </select>
       </label>
       <span className={bus.location?'text-emerald-700 font-bold':'text-slate-600'}>{bus.status}</span>

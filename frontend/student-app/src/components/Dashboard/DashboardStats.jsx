@@ -10,6 +10,6 @@ export default function DashboardStats(){
       {[[target.name+' · ETA',eta],['Speed',bus.location.speed==null?'Unavailable':Math.round(bus.location.speed)+' km/h'],['Stops reached',bus.stops.filter(s=>s.observedAt).length+' / '+bus.stops.length]].map(([label,value])=>
         <div key={label}><dt className="text-slate-600">{label}</dt><dd className="text-2xl font-bold text-blue-700">{value}</dd></div>)}
     </dl>
-    <p className="mt-4 text-sm text-slate-600">Estimates use current speed and straight-line distances between stops. Traffic and waiting time may affect arrival.</p>
+    <p className="mt-4 text-sm text-slate-600">Estimates use past journeys or recent speeds and approximate distances. Traffic and waiting time may affect arrival.</p>
   </section>
 }

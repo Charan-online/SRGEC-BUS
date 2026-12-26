@@ -1,3 +1,4 @@
+import {ranked} from './boarding'
 import {useLocation,useNavigate} from 'react-router-dom'
 import { expireLocations } from './freshness'
 import { useEffect, useState } from 'react'
@@ -64,15 +65,16 @@ export function BusProvider({children}) {
   const params=new URLSearchParams(search)
   const targeted=pathname==='/tracking' && ['bus','trip','alert'].some(key=>params.has(key))
   // A reminder must never fall back to another eligible bus or a later journey.
+  const choices=ranked(buses,snapshot?.now)
   const bus=targeted
     ? buses.find(b=>b.id===params.get('bus') && b.trip!=null && String(b.trip)===params.get('trip'))
-    : buses.find(b=>b.id===selected) || buses[0]
+    : buses.find(b=>b.id===selected) || choices[0] || buses[0]
   function select(id) {
     if(targeted) navigate('/tracking',{replace:true})
     setSelected(id)
     try { localStorage.setItem(key,id) } catch { /* Session-only selection */ }
   }
-  return <BusContext.Provider value={{bus,buses,select,unavailableTrip:targeted && !bus,notices:snapshot?.notices ?? [],
+  return <BusContext.Provider value={{bus,buses,select,choices,now:snapshot?.now,unavailableTrip:targeted && !bus,notices:snapshot?.notices ?? [],
     loading:!snapshot, failed:snapshot?.failed,refresh:()=>setRetry(n=>n+1)}}>
     {children}
   </BusContext.Provider>

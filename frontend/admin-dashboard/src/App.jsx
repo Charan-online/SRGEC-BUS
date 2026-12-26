@@ -14,6 +14,8 @@ async function api(path,body,signal) {
   }
   if(response.status===204) return null
   const data = await response.json()
+  if(response.status===409 && data.loss && confirm(data.error))
+    return api(path,{...body,confirmLoss:data.loss},signal)
   if(!response.ok) throw Error(data.error || 'Unable to complete request')
   return data
 }
@@ -28,18 +30,20 @@ function BusEditor({bus,save,buses}){
     const stops = rows.map((_,i)=>({
       name:form.get('name'+i),lat:Number(form.get('lat'+i)),lng:Number(form.get('lng'+i))
     }))
-    save('buses',{id,routeId:form.get('routeId').trim() || id,driver:form.get('driver'),capacity:Number(form.get('capacity')),enabled:form.has('enabled'),stops})
+    save('buses',{id,direction:form.get('direction'),departure:form.get('departure'),routeId:form.get('routeId').trim() || id,driver:form.get('driver'),capacity:Number(form.get('capacity')),enabled:form.has('enabled'),stops})
   }
   return <form onSubmit={submit}>
     <h2>{bus?'Edit '+bus.id:'Add a bus'}</h2>
     <div className="fields">
       <label>Bus ID<input name="id" required readOnly={!!bus} defaultValue={bus?.id} maxLength={64}/></label>
       <label>Route ID (shared by buses on this route)<input name="routeId" maxLength={64} placeholder="Defaults to bus ID" defaultValue={bus?.routeId}/></label>
+      <label>Direction<select name="direction" defaultValue={bus?.direction||'college'}><option value="college">To college</option><option value="return">From college</option></select></label>
+      <label>Daily departure (IST)<input type="time" name="departure" defaultValue={bus?.departure||''}/></label>
       <label>Driver<input name="driver" required defaultValue={bus?.driver} maxLength={100}/></label>
       <label>Capacity<input type="number" min="1" max="200" required name="capacity" defaultValue={bus?.capacity}/></label>
     </div>
     <label className="check"><input type="checkbox" name="enabled" defaultChecked={bus?!!bus.enabled:true}/> In service</label>
-    <h3>Stops in travel order</h3>
+    <h3>Stops toward college (reversed on return)</h3>
     <RouteMap rows={rows} setRows={setRows}/>
     {rows.map((row,i)=><div className="fields" key={i}>
       <label>Stop {i+1}<input required name={'name'+i} value={row.name??''} onChange={e=>setRows(rows.map((r,k)=>k===i?{...r,name:e.target.value}:r))} maxLength={100}/></label>
@@ -221,6 +225,13 @@ export default function App(){
           {buses.map(b=><section key={b.id}>
             <div className="line"><h2>{b.id}</h2><strong>{failure?'Unknown':b.status}</strong></div>
             <p>{b.stops.map(s=>s.name).join(' → ')}</p>
+            <p>{b.direction==='return'?'From college':'To college'} / {b.departure?b.departure+' IST':'Time unset'}</p>
+            <button onClick={()=>confirm(b.cancelled?'Restore service?':'Cancel service until restored, end any active trip and notify students?') && save('cancel',{id:b.id,trip:b.trip,cancelled:!b.cancelled})}>{b.cancelled?'Restore service':'Cancel service'}</button>
+            {!!b.trip && <form key={b.trip} onSubmit={e=>{
+              e.preventDefault()
+              save('load',{trip:b.trip,passengers:Number(new FormData(e.target).get('count'))})
+            }}><label>Passengers on board<input type="number" name="count" min="0" max="999" required/></label>
+            <button>Update count</button> {b.countedAt && b.passengers+' reported at '+when(b.countedAt)}</form>}
             <p>{b.driver} · Route {b.routeId} / Capacity {b.capacity}</p>
             {!failure && b.location && <p>{b.location.speed==null?'Speed unavailable':b.location.speed+' km/h'} · {b.location.lat}, {b.location.lng} · {when(b.at)}</p>}
             <div className="actions">

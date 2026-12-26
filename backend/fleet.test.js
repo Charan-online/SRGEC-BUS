@@ -58,6 +58,14 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   assert.deepEqual((await fleet()).buses.map(b=>b.id),['B1','B3'])
   await call('admin/buses',admin,{...bus,id:'B3',routeId:'B1',enabled:false},204)
   assert.deepEqual((await fleet()).buses.map(b=>b.id),['B1'])
+  await call('admin/buses',admin,{...bus,enabled:false},409)
+  const cancel={id:'B1',trip:null,cancelled:true}
+  await call('admin/cancel',admin,cancel,409)
+  await call('admin/cancel',admin,{...cancel,confirmLoss:2},204)
+  assert.equal((await fleet()).buses[0].status,'Cancelled')
+  await call('admin/cancel',admin,{...cancel,cancelled:false},204)
+  await call('admin/buses',admin,{...bus,id:'B2',direction:'return',departure:'16:30'},204)
+  db.exec('DELETE FROM notices')
   const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/example',
     keys:{p256dh:webpush.generateVAPIDKeys().publicKey,auth:require('node:crypto').randomBytes(16).toString('base64url')}}
   await call('push',student,{subscription,minutes:5},204)
@@ -72,6 +80,8 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   const {trip,started} = await call('gps/start',first,{},201)
   assert.equal((await call('gps/start',first,{})).trip,trip)
   await call('admin/buses',admin,bus,409)
+  await call('admin/load',admin,{trip,passengers:0},204)
+  assert.equal((await fleet()).buses[0].passengers,0)
   const fix = {trip,at:started,lat:16,lng:81,speed:30}
   await call('gps/location',other,fix,409)
   for(const invalid of [{at:started-1},{at:started+60000},{lat:91},{lng:null},{speed:-1}])
