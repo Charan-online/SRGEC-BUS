@@ -12,9 +12,16 @@ self.addEventListener('fetch',event=>{
 self.addEventListener('push',event=>{
   const data=event.data.json()
   if(Date.now()>data.until) return
-  event.waitUntil(self.registration.showNotification(data.title,{body:data.body,icon:'/bus192.png',data:data.path}))
+  event.waitUntil(self.registration.showNotification(data.title,{body:data.body,icon:'/bus192.png',data:{path:data.path,bus:data.bus,trip:data.trip}}))
 })
 self.addEventListener('notificationclick',event=>{
   event.notification.close()
-  event.waitUntil(clients.openWindow(event.notification.data==='/tracking'?'/tracking':'/notifications'))
+  const data=event.notification.data
+  let target='/notifications'
+  if(data?.path==='/tracking' || data==='/tracking'){
+    target='/tracking?alert=expired'
+    if(typeof data.bus==='string' && Number.isSafeInteger(data.trip))
+      target='/tracking?'+new URLSearchParams({bus:data.bus,trip:data.trip})
+  }
+  event.waitUntil(clients.openWindow(target))
 })

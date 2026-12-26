@@ -155,6 +155,26 @@ try {
   await student.getByText(/Welcome back, Test Student/).waitFor()
   await student.locator('.leaflet-container').waitFor()
   await check(student,'mobile')
+  const fleet=await student.evaluate(()=>fetch('/api/fleet').then(r=>r.json()))
+  const trip=fleet.buses.find(b=>b.id==='B12').trip
+  await student.route('**/api/fleet',async route=>{
+    const response=await route.fetch()
+    const data=await response.json()
+    data.buses.unshift({...data.buses[0],id:'B01',trip:trip+1})
+    await route.fulfill({response,json:data})
+  })
+  await student.evaluate(()=>localStorage.setItem('srgec.bus.S1','B01'))
+  await student.goto('/tracking?bus=B12&trip='+trip)
+  await student.getByText(/Green marker.*B12/).waitFor()
+  for(const link of ['bus=B12&trip=0','bus=OTHER&trip='+trip]){
+    await student.goto('/tracking?'+link)
+    await student.getByText('Trip unavailable').waitFor()
+    assert.equal(await student.locator('.leaflet-container').count(),0)
+  }
+  await student.getByText('View available buses').click()
+  await student.getByText(/Green marker.*B01/).waitFor()
+  await student.unroute('**/api/fleet')
+  await student.goto('/dashboard')
   await click(student,'Track Bus')
   await student.getByText('Bus tracking',{exact:true}).waitFor()
   await student.locator('.leaflet-container').waitFor()

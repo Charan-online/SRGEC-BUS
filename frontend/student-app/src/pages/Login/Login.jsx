@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import useAuth from "../../hooks/UseAuth";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import logo from "../../assets/images/srgec-bus-logo.png";
 import Card from "../../components/UI/Card/Card";
 import Input from "../../components/UI/Input/Input";
@@ -8,13 +8,14 @@ import Button from "../../components/UI/Button/Button";
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const reminder=useLocation().state?.reminder
   const {login,user} = useAuth()
   const [error,setError] = useState("")
   useEffect(()=>{
     if (user?.role==='admin') window.location.replace('/admin/')
   },[user])
   if(user?.role==='admin') return <a href="/admin/">Open transport office</a>
-  if (user) return <Navigate to="/dashboard" replace />
+  if (user) return <Navigate to={reminder ? {pathname:"/tracking",search:reminder} : "/dashboard"} replace />
   async function handleLogin(event) {
     event.preventDefault()
     if (loading) return

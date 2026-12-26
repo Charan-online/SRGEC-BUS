@@ -75,7 +75,7 @@ module.exports = function notifications(app,db,sessionId,send=webpush.sendNotifi
       if(trip){
         const eta=stops.find(s=>s.name===row.stop)?.etaMinutes
         if(eta==null || eta>row.minutes || !claim.run(row.sid,trip).changes) continue
-        message={title:'Bus approaching',body:'Bus '+bus+' is about '+Math.max(1,eta)+' min away. Check tracking.',path:'/tracking'}
+        message={title:'Bus approaching',body:'Bus '+bus+' is about '+Math.max(1,eta)+' min away. Check tracking.',path:'/tracking',bus,trip}
       }
       pending.push({row,trip,message,until:trip?at+45000:Date.now()+3600000})
     }

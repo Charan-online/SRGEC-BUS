@@ -83,6 +83,8 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   assert.equal((await fleet()).buses[0].reached,-1)
   await call('gps/location',first,{...fix,at:started+1000},204)
   assert.deepEqual(messages.map(m=>m.path),['/notifications','/tracking'])
+  assert.equal(messages[1].bus,'B1')
+  assert.equal(messages[1].trip,trip)
   const {buses} = await fleet()
   assert.equal(buses.length,1)
   assert.equal(buses[0].status,'Live')
