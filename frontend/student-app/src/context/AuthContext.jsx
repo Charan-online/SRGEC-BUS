@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react"
+﻿import { useCallback, useEffect, useState } from "react"
 import { AuthContext } from "../hooks/UseAuth"
 
 async function request(path, body) {
@@ -12,16 +12,21 @@ async function request(path, body) {
   return data
 }
 
+function clearRoutes(){
+  try { localStorage.removeItem('srgec.routes') } catch { /* unavailable */ }
+}
 function notifyTabs(){
+  clearRoutes()
   try { localStorage.setItem('srgec.session',crypto.randomUUID()) } catch { /* Polling remains active */ }
 }
 
 export function AuthProvider({ children }) {
   const [user,setUser] = useState(undefined)
+  const expire=useCallback(()=>{ clearRoutes(); setUser(null) },[])
   const [failed,setFailed] = useState(false)
   useEffect(() => {
     let active = true
-    request('session').then(value => { if (active) setUser(value) })
+    request('session').then(value => { if (active) { if(!value) clearRoutes(); setUser(value) } })
       .catch(() => { if (active) setFailed(true) })
     function check(event) {
       if (event.persisted || event.key==='srgec.session') location.reload()
@@ -43,5 +48,5 @@ export function AuthProvider({ children }) {
     notifyTabs()
   }
   async function logout() { setUser(await request('logout',{})); notifyTabs() }
-  return <AuthContext.Provider value={{user,expire:setUser,login,logout,changePassword,isAuthenticated:!!user}}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{user,expire,login,logout,changePassword,isAuthenticated:!!user}}>{children}</AuthContext.Provider>
 }

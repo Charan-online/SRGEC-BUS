@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Saved routes | SRGEC Bus</title>
+<style>body{font:17px/1.6 system-ui;background:#f1f5f9;color:#123779;margin:2rem auto;padding:0 20px;max-width:540px}section{background:white;border-radius:20px;padding:10px 24px;margin:18px 0}button,a{font:inherit;color:#1246ac}button{border:0;background:none;text-decoration:underline}</style>
+<strong>SRGEC BUS / OFFLINE COPY</strong><h1>Saved routes</h1>
+<p>Stop lists may have changed. Live positions and arrival times are unavailable here.</p>
+<main>No routes saved. When online, open Settings to save routes.</main>
+<a href="/dashboard">Reconnect</a> &nbsp; <button hidden>Remove saved routes</button>
+<script>
+const key='srgec.routes'
+const main=document.querySelector('main')
+const remove=document.querySelector('button')
+function render(){
+ const data=JSON.parse(localStorage.getItem(key))
+ if(!data || Date.now()-data.time>86400000){localStorage.removeItem(key);return}
+ main.textContent='Saved '+new Date(data.time).toLocaleString()
+ for(const bus of data.routes){
+   const section=document.createElement('section')
+   const title=document.createElement('h2')
+   title.textContent='Bus '+bus.id
+   const list=document.createElement('ol')
+   for(const name of bus.stops){
+     const item=document.createElement('li')
+     item.textContent=name
+     list.append(item)
+   }
+   section.append(title,list)
+   main.append(section)
+ }
+ remove.hidden=false
+}
+remove.onclick=()=>{localStorage.removeItem(key);location.reload()}
+window.onstorage=e=>{if(e.key===key) location.reload()}
+window.onpageshow=e=>{if(e.persisted)location.reload()}
+render()
+</script></html>

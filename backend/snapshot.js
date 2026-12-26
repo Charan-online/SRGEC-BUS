@@ -28,7 +28,7 @@ function snapshot(source,target,restore=false) {
     const copy = new DatabaseSync(tmp)
     try {
       verify(copy)
-      copy.exec('PRAGMA journal_mode=DELETE; DELETE FROM sessions;')
+      copy.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=DELETE; DELETE FROM sessions;')
       if(restore) {
         copy.exec('UPDATE buses SET device=NULL')
         copy.prepare('UPDATE trips SET ended=? WHERE ended IS NULL').run(Date.now())

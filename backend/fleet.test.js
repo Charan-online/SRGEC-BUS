@@ -5,7 +5,13 @@ const {createApp} = require('./app')
 
 test('assignment isolation, trip lifecycle, GPS validation and revocation', async t=>{
   const db = openDatabase(':memory:')
-  const server = createApp(db).listen(0,'127.0.0.1')
+  const messages=[]
+  const webpush=require('web-push')
+  const server = createApp(db,false,async(sub,payload,options)=>{
+    const request=webpush.generateRequestDetails(sub,payload,options)
+    assert.ok(request.body.length)
+    messages.push(JSON.parse(payload))
+  }).listen(0,'127.0.0.1')
   t.after(()=>{server.close(); db.close()})
   const password = 'local test password'
   async function call(path,headers={},body,status=200){
@@ -47,8 +53,13 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   assert.equal((await fleet()).buses.length,0)
   await call('admin/assign',admin,{student:'s1',bus:'B1',stop:'A'},204)
   await call('admin/assign',admin,{student:'s2',bus:'B1',stop:'A'},409)
+  const subscription={endpoint:'https://fcm.googleapis.com/fcm/send/example',
+    keys:{p256dh:webpush.generateVAPIDKeys().publicKey,auth:require('node:crypto').randomBytes(16).toString('base64url')}}
+  await call('push',student,{subscription,minutes:5},204)
+  assert.equal((await call('push',student)).minutes,5)
   for (const id of ['B1','B2']) await call('admin/notices',admin,{bus:id,message:id},204)
   assert.deepEqual((await fleet()).notices.map(n=>n.bus),['B1'])
+  assert.deepEqual(messages.map(m=>m.path),['/notifications'])
   const pair = async id=>({authorization:'Bearer '+(await call('admin/device',admin,{id})).token})
   const first = await pair('B1')
   const other = await pair('B2')
@@ -66,6 +77,7 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   await call('gps/location',first,{...fix,lat:40,at:started+1000},400)
   assert.equal((await fleet()).buses[0].reached,-1)
   await call('gps/location',first,{...fix,at:started+1000},204)
+  assert.deepEqual(messages.map(m=>m.path),['/notifications','/tracking'])
   const {buses} = await fleet()
   assert.equal(buses.length,1)
   assert.equal(buses[0].status,'Live')
@@ -118,6 +130,7 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   await call('admin/suspend',admin,{id:'office',suspend:true},404)
   await call('admin/suspend',admin,{id:'s1',suspend:true},204)
   await call('fleet',student,undefined,401)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM subscribers').get().n,0)
   await call('auth/login',{}, {id:'s1',password},401)
   await call('admin/assign',admin,{student:'s1',bus:'B1',stop:'A'},400)
   assert.deepEqual((await call('admin/records',admin)).suspended,['S1'])

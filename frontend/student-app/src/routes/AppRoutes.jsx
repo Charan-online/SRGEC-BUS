@@ -19,7 +19,7 @@ function Layout(){
   return <div className="min-h-screen bg-slate-100 text-slate-900 pb-24 wrap-anywhere">
     <Navbar />
     <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      {failed && <div role="alert" className="panel text-amber-900">Current transport data unavailable. Retrying automatically. <button className="underline" onClick={refresh}>Retry now</button></div>}
+      {failed && <div role="alert" className="panel text-amber-900">Current transport data unavailable. Retrying automatically. <button className="underline" onClick={refresh}>Retry now</button> <a href="/offline.html" className="underline">Saved routes</a></div>}
       {independent || (!loading && !failed) ? <Outlet /> : loading ? <p role="status">Loading transport data…</p> : null}
     </main>
     <BottomNavigation />

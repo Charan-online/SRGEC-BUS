@@ -6,7 +6,7 @@ const {validId} = require('./db')
 
 const digest = token => createHash('sha256').update(token).digest('hex')
 const sessionId = req => digest(req.headers.cookie?.match(/(?:^|; *)sid=([a-f0-9]{64})(?:;|$)/)?.[1] || '')
-function createApp(db, secure = process.env.NODE_ENV === 'production') {
+function createApp(db, secure = process.env.NODE_ENV === 'production',pushTransport) {
   const app = express()
   app.disable('x-powered-by')
   const cookie = {httpOnly:true, secure, sameSite:'strict', path:'/'}
@@ -74,6 +74,7 @@ function createApp(db, secure = process.env.NODE_ENV === 'production') {
     next()
   })
   app.get('/api/auth/me',(req,res) => res.json(req.user))
+  app.locals.notify = require('./push')(app,db,sessionId,pushTransport)
   require('./fleet').fleet(app,db)
   require('./office')(app,db)
   require('./accounts')(app,db,{cookie,hashes,sessionId,lookup})

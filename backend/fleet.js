@@ -51,6 +51,34 @@ function distance(a,b) {
   return 12742*Math.asin(Math.sqrt(Math.min(1,h)))
 }
 
+function estimate(db,row,bus){
+  const sample = db.prepare('SELECT avg(speed) AS mean FROM fixes WHERE trip=? AND at>=? AND speed>=0')
+    .get(row.trip,row.at-60000).mean
+  const history = db.prepare('SELECT stops FROM trips WHERE bus=? AND ended IS NOT NULL ORDER BY id DESC LIMIT 12')
+    .all(row.id).map(t=>JSON.parse(t.stops)).filter(route=>route.length===bus.stops.length &&
+      route.every((p,i)=>p.name===bus.stops[i].name && p.lat===bus.stops[i].lat && p.lng===bus.stops[i].lng))
+  let seconds = 0
+  let index = row.reached
+  let previous = bus.location
+  let km = 0
+  for (const stop of bus.stops.slice(row.reached+1)) {
+    km += distance(previous,stop)
+    stop.distanceKm = Number(km.toFixed(2))
+    index++
+    const durations = index ? history.map(r=>(r[index].observedAt-r[index-1].observedAt)/1000)
+      .filter(t=>t>0 && t<=7200).sort((a,b)=>a-b) : []
+    const leg = distance(previous,stop)
+    const span = index && distance(bus.stops[index-1],stop)
+    // Historical times capture bends and delays between confirmed stops.
+    if (durations.length>=3 && span && leg<=span)
+      seconds += durations[Math.floor(durations.length/2)]*leg/span
+    else seconds += sample>=5 ? leg*3600/sample : Infinity
+    stop.etaMinutes = Number.isFinite(seconds) ? Math.ceil(seconds/60) : null
+    previous = stop
+  }
+  return bus.stops
+}
+
 function devices(app,db) {
   setup(db)
   const latest = db.prepare('SELECT at,lat,lng,speed FROM fixes WHERE trip=? ORDER BY at DESC LIMIT 1')
@@ -106,6 +134,7 @@ function devices(app,db) {
       throw error
     }
     res.sendStatus(204)
+    app.locals.notify(bus.id,trip.id,()=>estimate(db,{id:bus.id,trip:trip.id,at,reached},{location:{lat,lng},stops}),at)
   })
 }
 
@@ -128,30 +157,7 @@ function fleet(app,db) {
       if (bus.status==='Live') {
         bus.location = {lat,lng,speed}
         bus.remainingMs = Math.min(freshFor,row.at+freshFor-now)
-        const sample = db.prepare('SELECT avg(speed) AS mean FROM fixes WHERE trip=? AND at>=? AND speed>=0')
-          .get(row.trip,row.at-60000).mean
-        const history = db.prepare('SELECT stops FROM trips WHERE bus=? AND ended IS NOT NULL ORDER BY id DESC LIMIT 12')
-          .all(row.id).map(t=>JSON.parse(t.stops)).filter(route=>route.length===bus.stops.length &&
-            route.every((p,i)=>p.name===bus.stops[i].name && p.lat===bus.stops[i].lat && p.lng===bus.stops[i].lng))
-        let seconds = 0
-        let index = row.reached
-        let previous = bus.location
-        let km = 0
-        for (const stop of bus.stops.slice(row.reached+1)) {
-          km += distance(previous,stop)
-          stop.distanceKm = Number(km.toFixed(2))
-          index++
-          const durations = index ? history.map(r=>(r[index].observedAt-r[index-1].observedAt)/1000)
-            .filter(t=>t>0 && t<=7200).sort((a,b)=>a-b) : []
-          const leg = distance(previous,stop)
-          const span = index && distance(bus.stops[index-1],stop)
-          // Historical times capture bends and delays between confirmed stops.
-          if (durations.length>=3 && span && leg<=span)
-            seconds += durations[Math.floor(durations.length/2)]*leg/span
-          else seconds += sample>=5 ? leg*3600/sample : Infinity
-          stop.etaMinutes = Number.isFinite(seconds) ? Math.ceil(seconds/60) : null
-          previous = stop
-        }
+        estimate(db,row,bus)
       }
       return bus
     })
@@ -218,6 +224,7 @@ function fleet(app,db) {
         (bus!==null && (!validId(bus)||!db.prepare('SELECT id FROM buses WHERE id=?').get(bus))))
       return reject(res,'Check message and bus')
     db.prepare('INSERT INTO notices(bus,message,at) VALUES(?,?,?)').run(bus,message.trim(),Date.now())
+    app.locals.notify(bus)
     res.sendStatus(204)
   })
 }

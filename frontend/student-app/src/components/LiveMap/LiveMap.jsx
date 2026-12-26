@@ -1,11 +1,34 @@
-﻿import {useEffect,useState} from 'react'
+﻿import {useEffect,useState,useRef} from 'react'
 import {MapContainer,TileLayer,CircleMarker,Popup,Polyline,useMap} from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import {useBus} from '../../hooks/useBus'
 
+function MovingBus({bus}){
+  const marker=useRef(null)
+  const {lat,lng}=bus.location
+  useEffect(()=>{
+    const layer=marker.current
+    const from=layer.getLatLng()
+    const start=performance.now()
+    const instant=matchMedia('(prefers-reduced-motion: reduce)').matches || from.distanceTo([lat,lng])>400
+    let frame
+    function move(now){
+      const t=instant?1:Math.min(1,(now-start)/1100)
+      layer.setLatLng([from.lat+(lat-from.lat)*t,from.lng+(lng-from.lng)*t])
+      if(t<1) frame=requestAnimationFrame(move)
+    }
+    frame=requestAnimationFrame(move)
+    return ()=>cancelAnimationFrame(frame)
+  },[lat,lng])
+  const [center]=useState(()=>[lat,lng])
+  return <CircleMarker ref={marker} center={center} radius={11} pathOptions={{color:'white',fillColor:'#047857',fillOpacity:1}}>
+    <Popup>Bus {bus.id}</Popup>
+  </CircleMarker>
+}
+
 function Follow({lat,lng}){
   const map = useMap()
-  useEffect(()=>{ map.panTo([lat,lng]) },[map,lat,lng])
+  useEffect(()=>{ map.panTo([lat,lng],{animate:!matchMedia('(prefers-reduced-motion: reduce)').matches,duration:1.1}) },[map,lat,lng])
   return null
 }
 
@@ -27,9 +50,7 @@ export default function LiveMap(){
       {bus.stops.map((stop,i)=><CircleMarker key={stop.name} center={points[i]} radius={6}
         pathOptions={{color:'#1d4ed8',fillColor:'white',fillOpacity:1}}>
         <Popup>{stop.name}</Popup></CircleMarker>)}
-      <CircleMarker center={[lat,lng]} radius={11} pathOptions={{color:'white',fillColor:'#047857',fillOpacity:1}}>
-        <Popup>Bus {bus.id}</Popup>
-      </CircleMarker>
+      <MovingBus key={bus.id+":"+bus.trip} bus={bus}/>
       {follow && <Follow lat={lat} lng={lng}/>}
     </MapContainer>
     <p className="text-sm text-slate-600 mt-3">Green marker · Bus {bus.id} ({lat.toFixed(5)}, {lng.toFixed(5)})</p>
