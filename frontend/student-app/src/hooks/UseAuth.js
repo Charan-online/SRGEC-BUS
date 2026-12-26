@@ -1,5 +1,3 @@
-import { useAuthContext } from "../context/AuthContext";
-
-export default function useAuth() {
-  return useAuthContext();
-}
+﻿import { createContext, useContext } from "react"
+export const AuthContext = createContext(null)
+export default function useAuth() { return useContext(AuthContext) }

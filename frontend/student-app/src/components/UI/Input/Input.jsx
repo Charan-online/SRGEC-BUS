@@ -4,9 +4,11 @@ function Input({
   value,
   onChange,
   className = "",
+  ...props
 }) {
   return (
     <input
+      {...props}
       type={type}
       placeholder={placeholder}
       value={value}

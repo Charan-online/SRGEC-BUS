@@ -1,7 +1,9 @@
+import useAuth from "../../hooks/UseAuth";
 import { CalendarDays, Sun } from "lucide-react";
 import { motion } from "framer-motion";
 
 function WelcomeCard() {
+  const {user} = useAuth();
   const today = new Date();
 
   const date = today.toLocaleDateString("en-US", {
@@ -27,13 +29,13 @@ function WelcomeCard() {
             <Sun size={22} />
 
             <span className="text-sm opacity-90">
-              Good Morning
+              SRGEC Transport
             </span>
 
           </div>
 
           <h1 className="text-3xl font-bold">
-            Welcome back, Charan 👋
+            Welcome back, {user.name} 👋
           </h1>
 
           <div className="flex items-center gap-2 mt-3 opacity-90">

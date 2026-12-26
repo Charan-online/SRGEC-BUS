@@ -1,124 +1,15 @@
-import Navbar from "../../components/Navbar/Navbar";
-import BottomNavigation from "../../components/BottomNavigation/BottomNavigation";
-
-import NotificationCard from "../../components/NotificationCard/NotificationCard";
-
-
-function Notifications() {
-
-
-  const notifications = [
-
-    {
-      icon: "🚌",
-      title: "Bus Started",
-      message:
-        "Your assigned bus SRGEC-12 has started from Machilipatnam.",
-      time:
-        "5 minutes ago",
-      type:
-        "info"
-    },
-
-
-    {
-      icon: "⏰",
-      title: "Bus Delay Alert",
-      message:
-        "Your bus is delayed by approximately 10 minutes.",
-      time:
-        "20 minutes ago",
-      type:
-        "urgent"
-    },
-
-
-    {
-      icon: "📍",
-      title: "Route Update",
-      message:
-        "Bus route timings have been updated.",
-      time:
-        "Yesterday",
-      type:
-        "info"
-    },
-
-
-    {
-      icon: "📢",
-      title: "College Announcement",
-      message:
-        "Buses will leave campus at 4:30 PM tomorrow.",
-      time:
-        "2 days ago",
-      type:
-        "success"
-    }
-
-  ];
-
-
-
-  return (
-
-    <div className="min-h-screen bg-gray-100 pb-20">
-
-
-      <Navbar />
-
-
-
-      <main className="max-w-5xl mx-auto p-6">
-
-
-        <h1 className="text-3xl font-bold text-gray-800">
-          🔔 Notifications
-        </h1>
-
-
-        <p className="text-gray-500 mt-2 mb-6">
-          Stay updated with bus alerts and announcements.
-        </p>
-
-
-
-        <div className="bg-blue-600 text-white rounded-xl p-4 mb-6">
-
-          You have {notifications.length} notifications
-
-        </div>
-
-
-
-
-        <div className="space-y-5">
-
-
-          {notifications.map((item,index)=>(
-
-            <NotificationCard
-              key={index}
-              {...item}
-            />
-
-          ))}
-
-
-        </div>
-
-
-      </main>
-
-
-
-      <BottomNavigation />
-
-
+﻿import {Link} from 'react-router-dom'
+import {useBus} from '../../hooks/useBus'
+export default function Notifications({limit=50}){
+  const {notices} = useBus()
+  return <section className="panel">
+    <div className="flex justify-between"><h2>Transport alerts</h2>
+      {notices.length>limit && <Link className="text-blue-700" to="/notifications">View all</Link>}
     </div>
-
-  );
+    {!notices.length && <p className="mt-4">No announcements yet.</p>}
+    {notices.slice(0,limit).map(n=><article key={n.id} className="mt-4 border-t border-slate-200 pt-4">
+      <p className="text-sm text-slate-600">{n.bus || 'All buses'} · {new Date(n.at).toLocaleString('en-IN')}</p>
+      <p className="mt-1 whitespace-pre-wrap">{n.message}</p>
+    </article>)}
+  </section>
 }
-
-
-export default Notifications;

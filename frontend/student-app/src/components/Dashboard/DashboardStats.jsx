@@ -1,82 +1,15 @@
-import { Clock3, MapPinned, Armchair } from "lucide-react";
-import { motion } from "framer-motion";
-
-function DashboardStats() {
-  const stats = [
-    {
-      title: "ETA",
-      value: "8 min",
-      icon: Clock3,
-      color: "text-blue-600",
-      bg: "bg-blue-100",
-    },
-    {
-      title: "Next Stop",
-      value: "Gudlavalleru",
-      icon: MapPinned,
-      color: "text-green-600",
-      bg: "bg-green-100",
-    },
-    {
-      title: "Seats",
-      value: "38 / 40",
-      icon: Armchair,
-      color: "text-orange-600",
-      bg: "bg-orange-100",
-    },
-  ];
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-      {stats.map((item, index) => {
-        const Icon = item.icon;
-
-        return (
-          <motion.div
-            key={item.title}
-            initial={{ opacity: 0, y: 25 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              delay: 0.2 + index * 0.1,
-              duration: 0.4,
-            }}
-            whileHover={{
-              scale: 1.03,
-            }}
-            className="bg-white rounded-3xl shadow-lg p-6"
-          >
-            <div className="flex justify-between items-center">
-
-              <div>
-
-                <p className="text-gray-500 text-sm">
-                  {item.title}
-                </p>
-
-                <h2 className="text-2xl font-bold text-gray-800 mt-2">
-                  {item.value}
-                </h2>
-
-              </div>
-
-              <div
-                className={`${item.bg} p-4 rounded-2xl`}
-              >
-                <Icon
-                  className={item.color}
-                  size={28}
-                />
-              </div>
-
-            </div>
-
-          </motion.div>
-        );
-      })}
-
-    </div>
-  );
+﻿import { useBus } from '../../hooks/useBus'
+export default function DashboardStats(){
+  const {bus} = useBus()
+  if(!bus?.location) return null
+  const index = bus.stop ? bus.stops.findIndex(s=>s.name===bus.stop) : bus.stops.length-1
+  const target = bus.stops[index]
+  const eta = target.observedAt ? 'Reached' : index<=bus.reached ? 'Unconfirmed' : target.etaMinutes==null ? 'Unavailable' : target.etaMinutes+' min'
+  return <section className="panel">
+    <dl className="grid gap-4 sm:grid-cols-3">
+      {[[target.name+' · ETA',eta],['Speed',bus.location.speed==null?'Unavailable':Math.round(bus.location.speed)+' km/h'],['Stops reached',bus.stops.filter(s=>s.observedAt).length+' / '+bus.stops.length]].map(([label,value])=>
+        <div key={label}><dt className="text-slate-600">{label}</dt><dd className="text-2xl font-bold text-blue-700">{value}</dd></div>)}
+    </dl>
+    <p className="mt-4 text-sm text-slate-600">Estimates use current speed and straight-line distances between stops. Traffic and waiting time may affect arrival.</p>
+  </section>
 }
-
-export default DashboardStats;

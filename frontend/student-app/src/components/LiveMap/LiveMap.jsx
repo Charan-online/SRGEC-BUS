@@ -1,81 +1,39 @@
-import {
-  MapContainer,
-  TileLayer,
-  Marker,
-  Popup,
-  Polyline,
-} from "react-leaflet";
+﻿import {useEffect,useState} from 'react'
+import {MapContainer,TileLayer,CircleMarker,Popup,Polyline,useMap} from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import {useBus} from '../../hooks/useBus'
 
-import L from "leaflet";
-
-import "leaflet/dist/leaflet.css";
-
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
-
-import {
-  studentLocation,
-  collegeLocation,
-} from "../../data/busRoute";
-
-// Fix default Leaflet marker icons
-delete L.Icon.Default.prototype._getIconUrl;
-
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
-
-function LiveMap({ busLocation, travelledRoute }) {
-  return (
-    <div className="rounded-3xl overflow-hidden shadow-xl">
-      <MapContainer
-        center={busLocation}
-        zoom={13}
-        scrollWheelZoom={true}
-        className="h-[500px] w-full"
-      >
-        <TileLayer
-          attribution="&copy; OpenStreetMap contributors"
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-
-        {/* Route travelled by the bus */}
-        <Polyline
-          positions={travelledRoute}
-          pathOptions={{
-            color: "#2563eb",
-            weight: 6,
-          }}
-        />
-
-        {/* Student Marker */}
-        <Marker position={studentLocation}>
-          <Popup>
-            📍 Student Location
-          </Popup>
-        </Marker>
-
-        {/* Moving Bus Marker */}
-        <Marker position={busLocation}>
-          <Popup>
-            🚌 <strong>SRGEC-12</strong>
-            <br />
-            Live Bus Tracking
-          </Popup>
-        </Marker>
-
-        {/* College Marker */}
-        <Marker position={collegeLocation}>
-          <Popup>
-            🏫 SRGEC College
-          </Popup>
-        </Marker>
-      </MapContainer>
-    </div>
-  );
+function Follow({lat,lng}){
+  const map = useMap()
+  useEffect(()=>{ map.panTo([lat,lng]) },[map,lat,lng])
+  return null
 }
 
-export default LiveMap;
+export default function LiveMap(){
+  const {bus} = useBus()
+  const [follow,setFollow] = useState(true)
+  const [error,setError] = useState(false)
+  const {lat,lng} = bus.location
+  const points = bus.stops.map(s=>[s.lat,s.lng])
+  return <section className="panel">
+    <div className="flex justify-between gap-3 flex-wrap mb-3">
+      <h2>Live bus location</h2>
+      <label><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> Follow bus</label>
+    </div>
+    <MapContainer center={[lat,lng]} zoom={14} scrollWheelZoom={false} className="h-[45vh] min-h-64 w-full isolate rounded-xl">
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" eventHandlers={{tileerror:()=>setError(true)}} />
+      <Polyline positions={points} pathOptions={{color:'#2563eb',dashArray:'6 8'}}/>
+      {bus.stops.map((stop,i)=><CircleMarker key={stop.name} center={points[i]} radius={6}
+        pathOptions={{color:'#1d4ed8',fillColor:'white',fillOpacity:1}}>
+        <Popup>{stop.name}</Popup></CircleMarker>)}
+      <CircleMarker center={[lat,lng]} radius={11} pathOptions={{color:'white',fillColor:'#047857',fillOpacity:1}}>
+        <Popup>Bus {bus.id}</Popup>
+      </CircleMarker>
+      {follow && <Follow lat={lat} lng={lng}/>}
+    </MapContainer>
+    <p className="text-sm text-slate-600 mt-3">Green marker · Bus {bus.id} ({lat.toFixed(5)}, {lng.toFixed(5)})</p>
+    <p className="text-sm text-slate-600">Dashed line · Planned stop sequence</p>
+    {error && <p role="status">Some map tiles could not load.</p>}
+  </section>
+}

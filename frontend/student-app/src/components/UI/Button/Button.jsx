@@ -3,9 +3,11 @@ function Button({
   type = "button",
   onClick,
   className = "",
+  ...props
 }) {
   return (
     <button
+      {...props}
       type={type}
       onClick={onClick}
       className={`

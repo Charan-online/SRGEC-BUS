@@ -1,0 +1,33 @@
+name: Application checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOMAIN: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend/student-app
+      - run: npm ci --prefix frontend/admin-dashboard
+      - run: npm run lint && npm run build && npm test
+      - run: npm run test:rush
+      - run: npm run test:browser
+      - run: node deployment/release.mjs && npm run test:release
+      - run: docker compose config --quiet && docker compose up -d --build --wait --wait-timeout 120
+      - run: |
+          curl -kfSs --retry 8 --retry-all-errors https://localhost/api/health | grep '"ok":1'
+          curl -kfSs https://localhost/admin/ | grep 'Transport office'
+          curl -kfSs https://localhost/tracking | grep 'SRGEC BUS'
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down

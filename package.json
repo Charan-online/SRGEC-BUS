@@ -2,12 +2,27 @@
   "name": "srgec-bus",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "backend/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node backend/server.js",
+    "test": "node --test backend/*.test.js tests/*.test.mjs",
+    "build": "npm --prefix frontend/student-app run build && npm --prefix frontend/admin-dashboard run build",
+    "lint": "npm --prefix frontend/student-app run lint && npm --prefix frontend/admin-dashboard run lint",
+    "test:browser": "node tests/browser.mjs",
+    "test:rush": "node tests/rush.mjs",
+    "release": "npm run build && node deployment/release.mjs",
+    "test:release": "node tests/browser.mjs --packaged",
+    "check:release": "node backend/check-release.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs"
+  "type": "commonjs",
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24.14 <25"
+  }
 }

@@ -1,7 +1,9 @@
+import useAuth from "../../hooks/UseAuth";
 import { useNavigate } from "react-router-dom";
 
 function Navbar() {
 
+  const {user} = useAuth();
   const navigate = useNavigate();
 
 
@@ -27,7 +29,7 @@ function Navbar() {
 
 
 
-      {/* Desktop Menu */}
+      {user.role==='admin' && <a href="/admin/">Transport office</a>}
 
       <div className="flex gap-6">
 

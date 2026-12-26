@@ -1,0 +1,70 @@
+import { expireLocations } from './freshness'
+import { useEffect, useState } from 'react'
+import { BusContext } from '../hooks/useBus'
+import useAuth from '../hooks/UseAuth'
+
+export function BusProvider({children}) {
+  const {user,expire} = useAuth()
+  const key = 'srgec.bus.' + user.id
+  const [selected,setSelected] = useState(() => {
+    try { return localStorage.getItem(key) } catch { return null }
+  })
+  const [snapshot,setSnapshot] = useState(null)
+  const [retry,setRetry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    let poll, deadline
+    async function refresh() {
+      const started = Date.now()
+      try {
+        const response = await fetch('/api/fleet', {
+          cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])
+        })
+        if (controller.signal.aborted) return
+        if (response.status===401) return expire(null)
+        if (!response.ok) throw Error()
+        const data = await response.json()
+        if (controller.signal.aborted) return
+        if (data.viewer!==user.id || data.role!==user.role) return location.reload()
+        clearTimeout(deadline)
+        function publish(){
+          const {snapshot,next} = expireLocations(data,Math.max(0,Date.now()-started))
+          setSnapshot(snapshot)
+          if (Number.isFinite(next)) deadline = setTimeout(publish,next)
+        }
+        publish()
+      } catch {
+        if (controller.signal.aborted) return
+        clearTimeout(deadline)
+        setSnapshot({failed:true})
+      }
+      poll = setTimeout(refresh,5000)
+    }
+    refresh()
+    function resume() {
+      if (!document.hidden) {
+        setSnapshot(null)
+        setRetry(n=>n+1)
+      }
+    }
+    document.addEventListener('visibilitychange',resume)
+    window.addEventListener('online',resume)
+    return () => {
+      controller.abort()
+      clearTimeout(poll)
+      clearTimeout(deadline)
+      document.removeEventListener('visibilitychange',resume)
+      window.removeEventListener('online',resume)
+    }
+  },[retry,user,expire])
+  const buses = snapshot?.buses ?? []
+  const bus = buses.find(b=>b.id===selected) || buses[0]
+  function select(id) {
+    setSelected(id)
+    try { localStorage.setItem(key,id) } catch { /* Session-only selection */ }
+  }
+  return <BusContext.Provider value={{bus,buses,select,notices:snapshot?.notices ?? [],
+    loading:!snapshot, failed:snapshot?.failed,refresh:()=>setRetry(n=>n+1)}}>
+    {children}
+  </BusContext.Provider>
+}

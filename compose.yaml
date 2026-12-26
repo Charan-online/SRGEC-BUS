@@ -1,0 +1,32 @@
+services:
+  app:
+    build: .
+    environment:
+      DB_PATH: /data/${DATABASE_FILE:-srgec.sqlite}
+    restart: unless-stopped
+    volumes:
+      - database:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+  proxy:
+    image: caddy:2-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./deployment/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy_config:/config
+volumes:
+  database:
+  certificates:
+  proxy_config:

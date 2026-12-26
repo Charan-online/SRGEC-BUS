@@ -1,27 +1,42 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+﻿import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
+import ProtectedRoute from '../components/ProtectedRoute/ProtectedRoute'
+import Navbar from '../components/Navbar/Navbar'
+import BottomNavigation from '../components/BottomNavigation/BottomNavigation'
+import { BusProvider } from '../context/BusContext'
+import { useBus } from '../hooks/useBus'
+import Login from '../pages/Login/Login'
+import Dashboard from '../pages/Dashboard/Dashboard'
+import LiveTracking from '../pages/LiveTracking/LiveTracking'
+import RouteDetails from '../pages/RouteDetails/RouteDetails'
+import Notifications from '../pages/Notifications/Notifications'
+import Profile from '../pages/Profile/Profile'
+import Settings from '../pages/Settings/Settings'
 
-import Login from "../pages/Login/Login";
-import Dashboard from "../pages/Dashboard/Dashboard";
-import LiveTracking from "../pages/LiveTracking/LiveTracking";
-import RouteDetails from "../pages/RouteDetails/RouteDetails";
-import Notifications from "../pages/Notifications/Notifications";
-import Profile from "../pages/Profile/Profile";
-import Settings from "../pages/Settings/Settings";
-
-function AppRoutes() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Login />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/tracking" element={<LiveTracking />} />
-        <Route path="/route" element={<RouteDetails />} />
-        <Route path="/notifications" element={<Notifications />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/settings" element={<Settings />} />
-      </Routes>
-    </BrowserRouter>
-  );
+function Layout(){
+  const {loading,failed,refresh} = useBus()
+  const {pathname} = useLocation()
+  const independent = ['/profile','/settings'].includes(pathname)
+  return <div className="min-h-screen bg-slate-100 text-slate-900 pb-24 wrap-anywhere">
+    <Navbar />
+    <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      {failed && <div role="alert" className="panel text-amber-900">Current transport data unavailable. Retrying automatically. <button className="underline" onClick={refresh}>Retry now</button></div>}
+      {independent || (!loading && !failed) ? <Outlet /> : loading ? <p role="status">Loading transport data…</p> : null}
+    </main>
+    <BottomNavigation />
+  </div>
 }
 
-export default AppRoutes;
+export default function AppRoutes(){
+  return <Routes>
+    <Route path="/" element={<Login />} />
+    <Route element={<ProtectedRoute><BusProvider><Layout /></BusProvider></ProtectedRoute>}>
+      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/tracking" element={<LiveTracking />} />
+      <Route path="/route" element={<RouteDetails />} />
+      <Route path="/notifications" element={<Notifications />} />
+      <Route path="/profile" element={<Profile />} />
+      <Route path="/settings" element={<Settings />} />
+    </Route>
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes>
+}
