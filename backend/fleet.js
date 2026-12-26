@@ -6,7 +6,9 @@ const point = p => Number.isFinite(p?.lat) && Math.abs(p.lat)<=90 &&
   Number.isFinite(p.lng) && Math.abs(p.lng)<=180
 const reject = (res,error,status=400) => res.status(status).json({error})
 const freshFor = 45000
-const inactiveMs = 6*3600000
+const minutes = Number(process.env.TRIP_IDLE_MINUTES ?? 30)
+if (!Number.isInteger(minutes) || minutes<5 || minutes>360) throw Error('TRIP_IDLE_MINUTES must be 5 to 360')
+const inactiveMs = minutes*60000
 function closeAbandoned(db,now) {
   db.prepare(`UPDATE trips SET ended=? WHERE ended IS NULL AND
     COALESCE((SELECT MAX(at) FROM fixes WHERE trip=trips.id),started)<=?`).run(now,now-inactiveMs)
@@ -29,6 +31,7 @@ function setup(db) {
       ended INTEGER, stops TEXT NOT NULL, reached INTEGER DEFAULT -1
     );
     CREATE UNIQUE INDEX IF NOT EXISTS active_trip ON trips(bus) WHERE ended IS NULL;
+    CREATE INDEX IF NOT EXISTS trip_history ON trips(bus,id DESC);
     CREATE TABLE IF NOT EXISTS fixes (
       trip INTEGER REFERENCES trips(id), at INTEGER, lat REAL NOT NULL,
       lng REAL NOT NULL, speed REAL NOT NULL, PRIMARY KEY(trip,at)
@@ -85,19 +88,16 @@ function devices(app,db) {
       return reject(res,'Location jump exceeds speed limit')
     const stops = JSON.parse(trip.stops)
     let reached = trip.reached
-    let nearest = 0.08
-    for (let i=Math.max(0,trip.reached);i<stops.length;i++) {
-      const km = distance(stops[i],req.body)
-      if (km<nearest) {
-        reached=i
-        nearest=km
-      }
-    }
+    const next = reached+1
+    // Only the next stop is eligible. Reject ambiguous overlapping geofences.
+    const near = p => next<stops.length && distance(p,stops[next])<=0.08 &&
+      stops.every((other,i)=>i===next || distance(p,other)>distance(p,stops[next])+0.015)
+    if (last && at-last.at<=20000 && near(last) && near(req.body)) reached=next
     db.exec('BEGIN IMMEDIATE')
     try {
       db.prepare('INSERT INTO fixes VALUES (?,?,?,?,?)').run(trip.id,at,lat,lng,speed ?? -1)
       if (reached!==trip.reached) {
-        stops[reached].observedAt = at
+        stops[reached].observedAt = last.at
         db.prepare('UPDATE trips SET reached=?,stops=? WHERE id=?').run(reached,JSON.stringify(stops),trip.id)
       }
       db.exec('COMMIT')
@@ -128,12 +128,28 @@ function fleet(app,db) {
       if (bus.status==='Live') {
         bus.location = {lat,lng,speed}
         bus.remainingMs = Math.min(freshFor,row.at+freshFor-now)
+        const sample = db.prepare('SELECT avg(speed) AS mean FROM fixes WHERE trip=? AND at>=? AND speed>=0')
+          .get(row.trip,row.at-60000).mean
+        const history = db.prepare('SELECT stops FROM trips WHERE bus=? AND ended IS NOT NULL ORDER BY id DESC LIMIT 12')
+          .all(row.id).map(t=>JSON.parse(t.stops)).filter(route=>route.length===bus.stops.length &&
+            route.every((p,i)=>p.name===bus.stops[i].name && p.lat===bus.stops[i].lat && p.lng===bus.stops[i].lng))
+        let seconds = 0
+        let index = row.reached
         let previous = bus.location
         let km = 0
         for (const stop of bus.stops.slice(row.reached+1)) {
           km += distance(previous,stop)
           stop.distanceKm = Number(km.toFixed(2))
-          stop.etaMinutes = speed>=5 ? Math.ceil(km*60/speed) : null
+          index++
+          const durations = index ? history.map(r=>(r[index].observedAt-r[index-1].observedAt)/1000)
+            .filter(t=>t>0 && t<=7200).sort((a,b)=>a-b) : []
+          const leg = distance(previous,stop)
+          const span = index && distance(bus.stops[index-1],stop)
+          // Historical times capture bends and delays between confirmed stops.
+          if (durations.length>=3 && span && leg<=span)
+            seconds += durations[Math.floor(durations.length/2)]*leg/span
+          else seconds += sample>=5 ? leg*3600/sample : Infinity
+          stop.etaMinutes = Number.isFinite(seconds) ? Math.ceil(seconds/60) : null
           previous = stop
         }
       }
@@ -144,6 +160,15 @@ function fleet(app,db) {
     res.json({buses,notices,now,viewer:req.user.id,role:req.user.role})
   })
   app.use('/api/admin',(req,res,next)=>req.user.role==='admin'?next():reject(res,'Admin access required',403))
+  app.post('/api/admin/skip',(req,res)=>{
+    const {trip,index} = req.body || {}
+    if(!Number.isSafeInteger(trip) || !Number.isInteger(index) || index<0)
+      return reject(res,'Invalid stop')
+    const result = db.prepare('UPDATE trips SET reached=? WHERE id=? AND ended IS NULL AND reached=? AND json_array_length(stops)>?')
+      .run(index,trip,index-1,index)
+    if(!result.changes) return reject(res,'Trip progress changed. Refresh Fleet.',409)
+    res.sendStatus(204)
+  })
   app.post('/api/admin/buses',(req,res)=>{
     const {id,driver,capacity,stops,enabled=true} = req.body || {}
     if (!validId(id) || !label(driver) || !Number.isInteger(capacity) || capacity<1 || capacity>200 ||

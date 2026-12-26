@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const files = new Set([
   '.gitignore','.dockerignore','.env.example','.github/workflows/check.yml',
   'Dockerfile','README.md','compose.yaml','package.json','package-lock.json',
-  'deployment/Caddyfile','deployment/release.mjs','gps-tracker/README.md',
+  'deployment/Caddyfile','deployment/release.mjs','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service',
   'backend/package.json','backend/package-lock.json'
 ])
 // Also support unpacked sources with no Git metadata.
@@ -47,7 +47,7 @@ function archive(name,entries){
 }
 verifyBundles()
 const runtime = new Set([...files].filter(file=>
-  ['package.json','package-lock.json','README.md','.env.example','gps-tracker/README.md'].includes(file) ||
+  ['package.json','package-lock.json','README.md','.env.example','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service'].includes(file) ||
   (file.startsWith('backend/') && !file.endsWith('.test.js'))
 ))
 for (const app of ['student-app','admin-dashboard']) {

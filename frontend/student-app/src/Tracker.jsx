@@ -115,12 +115,15 @@ export default function Tracker(){
     }
     setPhase('sharing')
     setMessage('Waiting for a fresh GPS reading…')
+    let pending
     let delay=5000
     let lastAt=entry.started-1
     async function tick(){
       if(signal.aborted) return
       try {
-        const {coords,timestamp} = await locate()
+        if(!pending || Date.now()-pending.timestamp>15000) pending=await locate()
+        const {coords,timestamp} = pending
+        pending=null
         if(signal.aborted) return
         const at = Math.trunc(timestamp)
         if (at<=lastAt || Date.now()-at>15000) {
@@ -130,9 +133,11 @@ export default function Tracker(){
           setMessage('Waiting for a more accurate GPS reading…')
         } else {
           const speed = coords.speed==null ? null : Math.round(coords.speed*3.6)
+          pending={coords,timestamp}
           await send(entry.token,'location',{trip:entry.trip,at,
             lat:coords.latitude,lng:coords.longitude,speed},signal)
           if(signal.aborted) return
+          pending=null
           lastAt=at
           setUpdated(new Date(timestamp).toLocaleTimeString('en-IN'))
           setMessage('Location delivered')
@@ -143,7 +148,8 @@ export default function Tracker(){
         if(error.code===1) return stop('Location permission lost. Sharing stopped.')
         if(error.status===401 || error.message==='Trip is not active')
           return stop('Device or trip is no longer active. Check with the office.')
-        delay=Math.min(20000,delay*2)
+        if(error.status && error.status<500) pending=null
+        delay=pending ? 2000 : Math.min(20000,delay*2)
         setMessage('GPS update failed. Retrying in '+delay/1000+' seconds.')
       }
       if(!signal.aborted) setTimeout(tick,delay)

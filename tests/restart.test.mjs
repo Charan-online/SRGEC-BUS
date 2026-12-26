@@ -54,6 +54,7 @@ test('an abrupt restart preserves the active trip, GPS state and account permiss
     const gps = {authorization:'Bearer '+token}
     const {trip,started} = await api('gps/start',gps,{},201)
     await api('gps/location',gps,{trip,at:started,lat:16,lng:81,speed:null},204)
+    await api('gps/location',gps,{trip,at:started+1000,lat:16,lng:81,speed:null},204)
     await server.stop('SIGKILL')
     server = await launch(file)
     assert.deepEqual(await api('gps/start',gps,{}),{trip,started})

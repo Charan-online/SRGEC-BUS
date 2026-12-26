@@ -2,6 +2,7 @@ services:
   app:
     build: .
     environment:
+      TRIP_IDLE_MINUTES: ${TRIP_IDLE_MINUTES:-30}
       DB_PATH: /data/${DATABASE_FILE:-srgec.sqlite}
     restart: unless-stopped
     volumes:

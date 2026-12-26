@@ -1,0 +1,13 @@
+[Unit]
+Description=SRGEC vehicle GPS (start manually for each journey)
+After=network-online.target gpsd.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/srgec-bus.env
+ExecStart=/usr/bin/node /opt/srgec/background.cjs
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+TimeoutStopSec=25

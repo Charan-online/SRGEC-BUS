@@ -202,6 +202,8 @@ export default function App(){
       {message && <p role="status">{message}</p>}
       {token && <section><h2>Device token · Save securely now</h2><p>Open /tracker/ on the vehicle phone and enter the token after the bus ID.</p><code>{token}</code> <button onClick={()=>setToken('')}>Hide</button></section>}
       {failure && <p role="alert">Connection lost. Live data unavailable. Retrying…</p>}
+      {!failure && buses.some(b=>b.status==='Offline' && data.now-(b.at??b.started)>=45000) &&
+        <p role="alert">GPS signal lost for {buses.filter(b=>b.status==='Offline' && data.now-(b.at??b.started)>=45000).map(b=>b.id).join(', ')}. Contact the driver or end the trip in Fleet.</p>}
       {!data && !failure && <p>Checking office access…</p>}
       {data && <fieldset disabled={busy || failure}>
         {tab==='Fleet' && <>
@@ -216,6 +218,11 @@ export default function App(){
             {!failure && b.location && <p>{b.location.speed==null?'Speed unavailable':b.location.speed+' km/h'} · {b.location.lat}, {b.location.lng} · {when(b.at)}</p>}
             <div className="actions">
               <button disabled={!!b.trip} onClick={()=>open('Add bus',b)}>Edit route</button>
+              {!!b.trip && b.stops[b.reached+1] && <button onClick={()=>{
+                const index=b.reached+1
+                if(confirm('Has '+b.id+' passed '+b.stops[index].name+'? This marks the stop unconfirmed and advances tracking.'))
+                  save('skip',{trip:b.trip,index})
+              }}>Mark {b.stops[b.reached+1].name} unconfirmed</button>}
               {b.trip && <button onClick={()=>confirm('End trip for '+b.id+'?') && save('end',{trip:b.trip})}>End trip</button>}
               <button onClick={()=> (!b.paired || confirm('Replace token and end any active trip for '+b.id+'?')) && save('device',{id:b.id})}>{b.paired?'Rotate token':'Pair GPS'}</button>
               {!!b.paired && <button onClick={()=>confirm('Disconnect GPS and end any active trip for '+b.id+'?') && save('device',{id:b.id,revoke:true})}>Revoke GPS</button>}
