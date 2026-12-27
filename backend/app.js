@@ -21,6 +21,11 @@ function createApp(db, secure = process.env.NODE_ENV === 'production',pushTransp
   })
   app.use('/api', (req,res,next) => {
     res.set('Cache-Control','no-store')
+    if(req.method==='POST' && req.path.startsWith('/admin/')){
+      res.once('finish',()=>{
+        if(res.statusCode<300) app.locals.live.changed()
+      })
+    }
     if (!['GET','HEAD'].includes(req.method) &&
         (!req.is('application/json') || req.headers['sec-fetch-site'] === 'cross-site'))
       return res.status(403).json({error:'Invalid request'})
@@ -62,12 +67,14 @@ function createApp(db, secure = process.env.NODE_ENV === 'production',pushTransp
   })
   app.post('/api/auth/logout',(req,res) => {
     db.prepare('DELETE FROM sessions WHERE digest=?').run(sessionId(req))
+    app.locals.live.revoke(sessionId(req))
     res.clearCookie('sid',cookie).sendStatus(204)
   })
   app.get('/api/auth/session',(req,res)=>{
     res.json(lookup.get(sessionId(req),Date.now()) || null)
   })
   require('./fleet').devices(app,db)
+  app.locals.live = require('./live')(db,lookup,sessionId,secure)
   require('./administration').setup(app,db,hashes)
   app.use('/api',(req,res,next) => {
     req.user = lookup.get(sessionId(req),Date.now())

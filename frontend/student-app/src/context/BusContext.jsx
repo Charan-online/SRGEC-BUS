@@ -1,3 +1,4 @@
+import {watchFleet} from '../../../live.mjs'
 import {ranked} from './boarding'
 import {useLocation,useNavigate} from 'react-router-dom'
 import { expireLocations } from './freshness'
@@ -15,7 +16,7 @@ export function BusProvider({children}) {
   const [retry,setRetry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
-    let poll, deadline
+    let deadline
     async function refresh() {
       const started = Date.now()
       try {
@@ -35,14 +36,14 @@ export function BusProvider({children}) {
           if (Number.isFinite(next)) deadline = setTimeout(publish,next)
         }
         publish()
+        return true
       } catch {
         if (controller.signal.aborted) return
         clearTimeout(deadline)
         setSnapshot({failed:true})
       }
-      poll = setTimeout(refresh,5000)
     }
-    refresh()
+    watchFleet(refresh,controller.signal)
     function resume() {
       if (!document.hidden) {
         setSnapshot(null)
@@ -53,7 +54,6 @@ export function BusProvider({children}) {
     window.addEventListener('online',resume)
     return () => {
       controller.abort()
-      clearTimeout(poll)
       clearTimeout(deadline)
       document.removeEventListener('visibilitychange',resume)
       window.removeEventListener('online',resume)

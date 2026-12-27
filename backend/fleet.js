@@ -11,8 +11,8 @@ const minutes = Number(process.env.TRIP_IDLE_MINUTES ?? 30)
 if (!Number.isInteger(minutes) || minutes<5 || minutes>360) throw Error('TRIP_IDLE_MINUTES must be 5 to 360')
 const inactiveMs = minutes*60000
 function closeAbandoned(db,now) {
-  db.prepare(`UPDATE trips SET ended=? WHERE ended IS NULL AND
-    COALESCE((SELECT MAX(at) FROM fixes WHERE trip=trips.id),started)<=?`).run(now,now-inactiveMs)
+  return db.prepare(`UPDATE trips SET ended=? WHERE ended IS NULL AND
+    COALESCE((SELECT MAX(at) FROM fixes WHERE trip=trips.id),started)<=?`).run(now,now-inactiveMs).changes
 }
 
 function setup(db) {
@@ -106,6 +106,9 @@ function devices(app,db) {
       db.prepare('SELECT b.id,b.stops FROM drivers d JOIN buses b ON b.id=d.bus WHERE d.token=? AND d.expires>? AND b.enabled=1').get(digest(token),Date.now()))
     if (!bus) return reject(res,'Unknown or disabled device',401)
     const action = req.params.action
+    if(action!=='identify') res.once('finish',()=>{
+      if(res.statusCode<300) app.locals.live.changed(bus.id)
+    })
     const now = Date.now()
     let trip = db.prepare('SELECT * FROM trips WHERE bus=? AND ended IS NULL').get(bus.id)
     if (trip && now-(latest.get(trip.id)?.at ?? trip.started)>=inactiveMs) {

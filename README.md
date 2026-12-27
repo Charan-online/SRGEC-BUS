@@ -28,9 +28,17 @@ Run `npm run demo` after building. For the prebuilt Node archive, install backen
 | Vehicle phone or gpsd client | Sends authenticated locations to the [GPS API](gps-tracker/README.md). |
 | Node and SQLite | Validate readings, preserve trip stop order, estimate arrival times and apply route assignments. |
 | Student app | Ranks eligible pickups and drops stale positions from the map. |
-| Transport office | Polls fleet status and requests records for the active tab. Fleet needs only a student count from the records API. |
+| Transport office | Refreshes fleet status and requests records for the active tab. Fleet needs only a student count from the records API. |
 
-One Node 24 process serves the student application at /, the transport office at /admin/ and JSON APIs at /api/. SQLite requires a writable local disk and one application instance. The browser polls every five seconds. A device must implement the [GPS protocol](gps-tracker/README.md). No accounts or vehicles are created by default.
+One Node 24 process serves the student application at /, the transport office at /admin/ and JSON APIs at /api/. SQLite requires a writable local disk and one application instance. The browser follows authenticated change signals and falls back to five-second polling. A device must implement the [GPS protocol](gps-tracker/README.md). No accounts or vehicles are created by default.
+
+## Phase 7 live updates
+
+The student app and office share `frontend/live.mjs`. After the first successful HTTP refresh, each opens a same-origin WebSocket at `/api/live`. The server sends a sync signal on connection and after successful office changes. GPS changes are grouped over 200 ms and signalled to administrators and students eligible for the affected buses. Messages carry no coordinates, names or session tokens. The normal API checks permissions on each read.
+
+Clients merge pending refreshes and allow one refresh at a time. When connected, students reconcile every 30 seconds and office users every eight seconds. GPS expiry and seat-count deadlines run locally. A disconnected client resumes five-second polling and retries the connection with increasing delays. The server checks sessions on delivery and during 20-second heartbeats.
+
+Keep one application process with persistent SQLite storage. Preserve the Host and Origin headers and WebSocket upgrades through the HTTPS proxy. Set its idle timeout above the heartbeat interval. After deployment, sign in and check that /api/live upgrades with HTTP 101 and a test trip moves the student marker. The connection guard of 5,000 sockets is a resource limit, not a tested capacity.
 
 ## Confirm a deployment
 
@@ -127,7 +135,7 @@ The CI workflow builds both UIs, runs the Node tests and checks the container st
 
 ## Capacity check
 
-Run npm run test:rush on the intended class of host before launch. The test uses an isolated local SQLite file, 1,000 synthetic sessions, 25 vehicles, 500 targeted announcements, three rounds of 50 concurrent fleet readers, 75 location updates and 20 simultaneous sign-ins. It verifies account boundaries and prints request status and latency. It does not simulate cellular latency, proxy overhead or the real campus distribution of arrivals.
+Run npm run test:rush on the intended class of host before launch. The test uses an isolated local SQLite file, 1,000 synthetic sessions, 100 WebSocket subscribers, 25 vehicles, 500 targeted announcements, three rounds of 50 concurrent fleet readers, 75 location updates and 20 simultaneous sign-ins. It verifies account boundaries and prints request status and latency. It does not simulate cellular latency, proxy overhead or the real campus distribution of arrivals.
 
 The login service allows four active password comparisons and 32 waiting requests. Waiting requests time out after seven seconds. A busy server replies with HTTP 503 and a Retry-After header. Repeated failed attempts on one account are limited separately. Monitor 429 and 503 rates and sign-in latency during rollout.
 

@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {watchFleet} from '../../live.mjs'
 import api from './api'
 
 // Keep the last successful snapshot while refreshing. Never expose another tab's records.
@@ -12,8 +13,8 @@ export default function useOffice(view,revision){
     window.addEventListener('storage',check)
     window.addEventListener('pageshow',check)
     const control = new AbortController()
-    let timer,expiry,verified=false
-    async function load(){
+    let expiry,verified=false,cachedRecords
+    async function load(kind){
       try {
         if(!verified){
           const session = await api('auth/session',null,control.signal)
@@ -22,9 +23,14 @@ export default function useOffice(view,revision){
           verified=true
         }
         const start = Date.now()
-        const [fleet,records] = await Promise.all(['fleet','admin/records?view='+view].map(p=>api(p,null,control.signal)))
+        const [fleet,records] = await Promise.all([
+          api('fleet',null,control.signal),
+          kind==='fleet' && cachedRecords && view!=='trips'
+            ? cachedRecords : api('admin/records?view='+view,null,control.signal)
+        ])
         if(control.signal.aborted) return
         if(fleet.role!=='admin') return location.replace('/')
+        cachedRecords=records
         clearTimeout(expiry)
         function update(){
           const elapsed = Date.now()-start
@@ -40,16 +46,15 @@ export default function useOffice(view,revision){
         }
         update()
         setFailure(false)
+        return true
       } catch {
         if(control.signal.aborted) return
         setFailure(true)
       }
-      timer = setTimeout(load,5000)
     }
-    load()
+    watchFleet(load,control.signal,8000)
     return ()=>{
       control.abort()
-      clearTimeout(timer)
       clearTimeout(expiry)
       window.removeEventListener('storage',check)
       window.removeEventListener('pageshow',check)

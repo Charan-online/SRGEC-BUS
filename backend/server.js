@@ -11,9 +11,11 @@ function prune() {
   db.prepare('DELETE FROM fixes WHERE at<?').run(now-7*86400000)
 }
 prune()
-const expireTrips = ()=>require('./fleet').closeAbandoned(db,Date.now())
+const expireTrips = ()=>{
+  if(require('./fleet').closeAbandoned(db,Date.now())) app.locals.live.changed()
+}
 expireTrips()
-setInterval(expireTrips,60000).unref()
+const idle = setInterval(expireTrips,60000).unref()
 const cleanup = setInterval(prune,3600000)
 cleanup.unref()
 const port = Number(process.env.PORT || 3000)
@@ -30,4 +32,5 @@ const server = app.listen(port, host, error => {
   }
   console.log('Listening on port',server.address().port)
 })
-for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => { clearInterval(cleanup); server.close(() => db.close()) })
+app.locals.live.attach(server)
+for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => { clearInterval(idle); clearInterval(cleanup); app.locals.live.close(); server.close(() => db.close()) })

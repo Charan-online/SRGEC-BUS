@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const files = new Set([
   '.gitignore','.dockerignore','.env.example','.github/workflows/check.yml',
   'Dockerfile','README.md','SRGEC-BUS-Phase-5.pdf','compose.yaml','package.json','package-lock.json',
-  'deployment/Caddyfile','deployment/release.mjs','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service',
+  'frontend/live.mjs','deployment/Caddyfile','deployment/release.mjs','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service',
   'backend/package.json','backend/package-lock.json'
 ])
 // Also support unpacked sources with no Git metadata.

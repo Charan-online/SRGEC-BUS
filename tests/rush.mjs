@@ -1,3 +1,4 @@
+import {createRequire} from 'node:module'
 import {once} from 'node:events'
 import {randomBytes,createHash} from 'node:crypto'
 import {mkdtempSync,rmSync} from 'node:fs'
@@ -8,10 +9,12 @@ import assert from 'node:assert/strict'
 import {openDatabase,createUser} from '../backend/db.js'
 import {createApp} from '../backend/app.js'
 
+const WebSocket=createRequire(new URL('../backend/package.json',import.meta.url))('ws')
 const directory = mkdtempSync(join(tmpdir(),'srgec-rush-'))
 const db = openDatabase(join(directory,'rush.sqlite'))
 const app = createApp(db,true)
 const server = app.listen(0,'127.0.0.1')
+app.locals.live.attach(server)
 await once(server,'listening')
 const base = 'http://127.0.0.1:'+server.address().port+'/api/'
 const digest = token=>createHash('sha256').update(token).digest('hex')
@@ -64,6 +67,16 @@ try {
     for(let j=0;j<20;j++) db.prepare('INSERT INTO notices(bus,message,at) VALUES(?,?,?)').run(bus,'Announcement '+j,started)
   }
   db.exec('COMMIT')
+  // Four live subscribers per route, alongside the HTTP load.
+  const streams=await Promise.all(students.filter((_,i)=>i%10===0).map(async({cookie})=>{
+    const socket=new WebSocket(base.replace('http','ws')+'live',{
+      origin:new URL(base).origin,headers:{cookie},handshakeTimeout:10000
+    })
+    const stream={updates:0}
+    socket.on('message',data=>{ if(data.toString()==='fleet') stream.updates++ })
+    await once(socket,'message')
+    return stream
+  }))
   async function update(){
     await Promise.all(readings.map(({token,trip,lat})=>request('gps/location',{authorization:'Bearer '+token},
       {trip,lat,lng:81,at:Date.now(),speed:25},gps)))
@@ -88,6 +101,9 @@ try {
     await Promise.all(burst)
     if(wave<2) await sleep(Math.max(0,5000-(performance.now()-start)))
   }
+  for(let i=0;i<100 && streams.some(s=>s.updates<3);i++) await sleep(50)
+  assert.ok(streams.every(s=>s.updates>=3))
+  console.log(streams.length,'WebSocket subscribers received all three GPS waves')
   summary('Fleet',fleet)
   summary('Login',logins)
   summary('GPS',gps)
@@ -96,6 +112,7 @@ try {
   assert.equal(logins.length,20)
   assert.ok([...fleet,...logins,...gps].every(r=>[200,204].includes(r.status)))
 } finally {
+  app.locals.live.close()
   server.closeAllConnections()
   server.close()
   db.close()

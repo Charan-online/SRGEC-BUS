@@ -19,6 +19,7 @@ async function startDemo(port=0) {
   db.prepare("INSERT INTO trips(bus,started,ended,stops,reached) VALUES('B12',?,?,?,2)")
     .run(now-3610000,now-3200000,JSON.stringify(history))
   const server=app.listen(port,'127.0.0.1')
+  app.locals.live.attach(server)
   await require('node:events').once(server,'listening')
   const url='http://127.0.0.1:'+server.address().port
   async function post(action,body={}){
@@ -32,6 +33,7 @@ async function startDemo(port=0) {
   function close(){
     closed=true
     clearTimeout(timer)
+    app.locals.live.close()
     server.close(()=>db.close())
   }
   async function begin(){
