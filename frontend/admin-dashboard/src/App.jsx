@@ -1,25 +1,11 @@
 ﻿import {Drivers,Import,Report,RouteMap} from './Tools'
-import {useEffect,useState} from 'react'
+import api from './api'
+import useOffice from './useOffice'
+import Fleet from './Fleet'
+import {useState} from 'react'
 import './App.css'
 
 const when = value => new Date(value).toLocaleString('en-IN')
-async function api(path,body,signal) {
-  const response = await fetch('/api/'+path,{
-    signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):AbortSignal.timeout(path==='admin/import'?120000:12000),
-    ...(body && {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-  })
-  if ([401,403].includes(response.status)) {
-    window.location.replace('/')
-    throw Error('Sign in as an administrator.')
-  }
-  if(response.status===204) return null
-  const data = await response.json()
-  if(response.status===409 && data.loss && confirm(data.error))
-    return api(path,{...body,confirmLoss:data.loss},signal)
-  if(!response.ok) throw Error(data.error || 'Unable to complete request')
-  return data
-}
-
 function BusEditor({bus,save,buses}){
   const [rows,setRows] = useState(bus?.stops || [{},{}])
   function submit(e){
@@ -123,8 +109,6 @@ function Students({records,buses,save}){
 }
 
 export default function App(){
-  const [data,setData] = useState(null)
-  const [failure,setFailure] = useState(false)
   const [tab,setTab] = useState('Fleet')
   const [edit,setEdit] = useState(null)
   const [message,setMessage] = useState('')
@@ -132,56 +116,7 @@ export default function App(){
   const [busy,setBusy] = useState(false)
   const [revision,setRevision] = useState(0)
   const view=['Students','Drivers','Trips','Audit'].includes(tab)?tab.toLowerCase():'fleet'
-  useEffect(()=>{
-    function check(event){
-      if (event.persisted || event.key==='srgec.session') location.replace('/')
-    }
-    window.addEventListener('storage',check)
-    window.addEventListener('pageshow',check)
-    const control = new AbortController()
-    let timer,expiry,verified=false
-    async function load(){
-      try {
-        if(!verified){
-          const session = await api('auth/session',null,control.signal)
-          if(control.signal.aborted) return
-          if(session?.role!=='admin') return location.replace('/')
-          verified=true
-        }
-        const start = Date.now()
-        const [fleet,records] = await Promise.all(['fleet','admin/records?view='+view].map(p=>api(p,null,control.signal)))
-        if(control.signal.aborted) return
-        if(fleet.role!=='admin') return location.replace('/')
-        clearTimeout(expiry)
-        function update(){
-          const elapsed = Date.now()-start
-          let next = Infinity
-          const buses = fleet.buses.map(b=>{
-            if(!b.location) return b
-            if(b.remainingMs<=elapsed) return {...b,status:'Offline',location:null}
-            next = Math.min(next,b.remainingMs-elapsed)
-            return b
-          })
-          setData({...fleet,buses,records,view})
-          if(Number.isFinite(next)) expiry = setTimeout(update,next)
-        }
-        update()
-        setFailure(false)
-      } catch {
-        if(control.signal.aborted) return
-        setFailure(true)
-      }
-      timer = setTimeout(load,5000)
-    }
-    load()
-    return ()=>{
-      control.abort()
-      clearTimeout(timer)
-      clearTimeout(expiry)
-      window.removeEventListener('storage',check)
-      window.removeEventListener('pageshow',check)
-    }
-  },[revision,view])
+  const {data,failure}=useOffice(view,revision)
   function open(name,bus=null){
     setTab(name); setEdit(bus); setMessage(''); setToken('')
   }
@@ -200,55 +135,27 @@ export default function App(){
       return false
     } finally {setBusy(false)}
   }
-  const {buses=[],records,notices=[]} = data?.view===view ? data : {}
+  const {buses=[],records,notices=[]} = data || {}
   return <>
+    <a href="#office-content" className="skip">Skip navigation</a>
     <header><div className="bar"><strong>SRGEC <span>Transport office</span></strong>
       <a href="/dashboard">Tracking map</a>
       <button onClick={async()=>{try {await api('auth/logout',{})
         try {localStorage.setItem('srgec.session',crypto.randomUUID())} catch { /* Other tabs poll */ }
         location.replace('/')} catch {setMessage('Could not sign out. Retry.')}}}>Sign out</button>
     </div></header>
-    <main>
-      <nav>{['Fleet','Add bus','Students','Alerts','Trips','Drivers','Audit'].map(name=>
+    <main id="office" tabIndex={-1}>
+      <nav aria-label="Office sections">{['Fleet','Add bus','Students','Alerts','Trips','Drivers','Audit'].map(name=>
         <button key={name} aria-pressed={tab===name} onClick={()=>open(name)}>{name}</button>)}</nav>
       {message && <p role="status">{message}</p>}
       {token && <section><h2>Device token · Save securely now</h2><p>Open /tracker/ on the vehicle phone and enter the token after the bus ID.</p><code>{token}</code> <button onClick={()=>setToken('')}>Hide</button></section>}
       {failure && <p role="alert">Connection lost. Live data unavailable. Retrying…</p>}
       {!failure && buses.some(b=>b.status==='Offline' && data.now-(b.at??b.started)>=45000) &&
         <p role="alert">GPS signal lost for {buses.filter(b=>b.status==='Offline' && data.now-(b.at??b.started)>=45000).map(b=>b.id).join(', ')}. Contact the driver or end the trip in Fleet.</p>}
-      {!data && !failure && <p>Checking office access…</p>}
-      {data && data.view!==view && !failure && <p role="status">Loading records?</p>}
-      {data?.view===view && <fieldset disabled={busy || failure}>
-        {tab==='Fleet' && <>
-          <h1>Fleet overview</h1>
-          <div className="metrics">{[['Buses',buses.length],['Live',buses.filter(b=>b.location).length],['Offline',buses.filter(b=>b.status==='Offline').length],['Students',records.studentCount]].map(([label,n])=>
-            <div key={label}>{label}<strong>{failure?'—':n}</strong></div>)}</div>
-          {!buses.length && <section>Use Add bus to register your first route.</section>}
-          {buses.map(b=><section key={b.id}>
-            <div className="line"><h2>{b.id}</h2><strong>{failure?'Unknown':b.status}</strong></div>
-            <p>{b.stops.map(s=>s.name).join(' → ')}</p>
-            <p>{b.direction==='return'?'From college':'To college'} / {b.departure?b.departure+' IST':'Time unset'}</p>
-            <button onClick={()=>confirm(b.cancelled?'Restore service?':'Cancel service until restored, end any active trip and notify students?') && save('cancel',{id:b.id,trip:b.trip,cancelled:!b.cancelled})}>{b.cancelled?'Restore service':'Cancel service'}</button>
-            {!!b.trip && <form key={b.trip} onSubmit={e=>{
-              e.preventDefault()
-              save('load',{trip:b.trip,passengers:Number(new FormData(e.target).get('count'))})
-            }}><label>Passengers on board<input type="number" name="count" min="0" max="999" required/></label>
-            <button>Update count</button> {b.countedAt && b.passengers+' reported at '+when(b.countedAt)}</form>}
-            <p>{b.driver} · Route {b.routeId} / Capacity {b.capacity}</p>
-            {!failure && b.location && <p>{b.location.speed==null?'Speed unavailable':b.location.speed+' km/h'} · {b.location.lat}, {b.location.lng} · {when(b.at)}</p>}
-            <div className="actions">
-              <button disabled={!!b.trip} onClick={()=>open('Add bus',b)}>Edit route</button>
-              {!!b.trip && b.stops[b.reached+1] && <button onClick={()=>{
-                const index=b.reached+1
-                if(confirm('Has '+b.id+' passed '+b.stops[index].name+'? This marks the stop unconfirmed and advances tracking.'))
-                  save('skip',{trip:b.trip,index})
-              }}>Mark {b.stops[b.reached+1].name} unconfirmed</button>}
-              {b.trip && <button onClick={()=>confirm('End trip for '+b.id+'?') && save('end',{trip:b.trip})}>End trip</button>}
-              <button onClick={()=> (!b.paired || confirm('Replace token and end any active trip for '+b.id+'?')) && save('device',{id:b.id})}>{b.paired?'Rotate token':'Pair GPS'}</button>
-              {!!b.paired && <button onClick={()=>confirm('Disconnect GPS and end any active trip for '+b.id+'?') && save('device',{id:b.id,revoke:true})}>Revoke GPS</button>}
-            </div>
-          </section>)}
-        </>}
+      {!data && !failure && <p>Loading office data…</p>}
+
+      {data && <fieldset id="office-content" tabIndex={-1} disabled={busy || failure}>
+        {tab==='Fleet' && <Fleet buses={buses} studentCount={records.studentCount} failure={failure} open={open} save={save}/>}
         {tab==='Add bus' && <BusEditor bus={edit} key={edit?.id || ''} buses={buses} save={save}/>}
         {tab==='Students' && <Students buses={buses} records={records} save={save}/>}
         {tab==='Students' && <Import save={save}/>}

@@ -1,3 +1,4 @@
+import {Eye, EyeOff} from 'lucide-react'
 import { useState, useEffect } from "react";
 import useAuth from "../../hooks/UseAuth";
 import { Navigate, useLocation } from "react-router-dom";
@@ -44,7 +45,7 @@ function Login() {
           <h1 className="text-3xl font-bold text-blue-700">
             Welcome Back 👋
           </h1>
-          <p className="text-gray-500 mt-2">
+          <p className="text-slate-600 mt-2">
             Sign in to continue to
           </p>
           <h2 className="text-xl font-semibold text-gray-800 mt-1">
@@ -70,15 +71,15 @@ function Login() {
             </label>
             <div className="relative">
               <Input
-                id="password" name="password" required autoComplete="current-password" type={showPassword ? "text" : "password"}
+                className="pr-14" id="password" name="password" required autoComplete="current-password" type={showPassword ? "text" : "password"}
                 placeholder="Enter your password"
               />
               <button
                 type="button"
                 aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-3 text-gray-500 hover:text-blue-600"
+                className="absolute right-1 inset-y-0 px-3 text-slate-700 hover:text-blue-600"
               >
-                {showPassword ? "🙈" : "👁️"}
+                {showPassword ? <EyeOff aria-hidden="true" size={21}/> : <Eye aria-hidden="true" size={21}/>}
               </button>
             </div>
           </div>

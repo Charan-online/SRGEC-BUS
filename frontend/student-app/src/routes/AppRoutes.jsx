@@ -1,7 +1,6 @@
 ﻿import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import ProtectedRoute from '../components/ProtectedRoute/ProtectedRoute'
 import Navbar from '../components/Navbar/Navbar'
-import BottomNavigation from '../components/BottomNavigation/BottomNavigation'
 import { BusProvider } from '../context/BusContext'
 import { useBus } from '../hooks/useBus'
 import Login from '../pages/Login/Login'
@@ -17,12 +16,13 @@ function Layout(){
   const {pathname} = useLocation()
   const independent = ['/profile','/settings'].includes(pathname)
   return <div className="min-h-screen bg-slate-100 text-slate-900 pb-24 wrap-anywhere">
+    <a href="#content" className="skip">Skip navigation</a>
     <Navbar />
-    <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <main id="content" tabIndex={-1} className="max-w-6xl mx-auto px-4 py-4 space-y-4">
       {failed && <div role="alert" className="panel text-amber-900">Current transport data unavailable. Retrying automatically. <button className="underline" onClick={refresh}>Retry now</button> <a href="/offline.html" className="underline">Saved routes</a></div>}
       {independent || (!loading && !failed) ? <Outlet /> : loading ? <p role="status">Loading transport data…</p> : null}
     </main>
-    <BottomNavigation />
+
   </div>
 }
 

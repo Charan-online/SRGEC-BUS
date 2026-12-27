@@ -18,16 +18,16 @@ function Input({
         px-4
         py-3
         border
-        border-gray-300
+        border-slate-400
         rounded-xl
         outline-none
-        transition-all
+        motion-safe:transition-colors
         duration-300
         focus:border-blue-600
         focus:ring-4
         focus:ring-blue-100
         text-gray-800
-        placeholder:text-gray-400
+        placeholder:text-slate-600
         ${className}
       `}
     />

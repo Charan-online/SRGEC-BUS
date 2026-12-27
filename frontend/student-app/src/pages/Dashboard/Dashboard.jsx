@@ -5,5 +5,5 @@ import QuickActions from '../../components/Dashboard/QuickActions'
 import MapPreview from '../../components/MapPreview/MapPreview'
 import Notifications from '../Notifications/Notifications'
 export default function Dashboard(){
-  return <><WelcomeCard /><AvailableBuses /><DashboardStats /><MapPreview /><QuickActions /><Notifications limit={3} /></>
+  return <><WelcomeCard /><AvailableBuses /><DashboardStats /><QuickActions /><MapPreview /><Notifications limit={3} /></>
 }

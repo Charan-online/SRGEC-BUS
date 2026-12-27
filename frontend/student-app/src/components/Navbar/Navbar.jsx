@@ -1,90 +1,35 @@
-import useAuth from "../../hooks/UseAuth";
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Bell, BusFront, House, MapPin, Settings, UserRound } from 'lucide-react'
+import useAuth from '../../hooks/UseAuth'
 
-function Navbar() {
+const destinations = [
+  ['Home', '/dashboard', House],
+  ['Track', '/tracking', MapPin],
+  ['Alerts', '/notifications', Bell],
+  ['Profile', '/profile', UserRound],
+  ['Settings', '/settings', Settings],
+]
 
-  const {user} = useAuth();
-  const navigate = useNavigate();
-
-
-  return (
-
-    <nav className="bg-white shadow-md px-6 py-4 hidden md:flex justify-between items-center">
-
-
-      {/* Logo */}
-
-      <h1
-
-        onClick={() => navigate("/dashboard")}
-
-        className="text-2xl font-bold text-blue-700 cursor-pointer"
-
-      >
-
-        🚌 SRGEC BUS
-
-      </h1>
-
-
-
-
-      {user.role==='admin' && <a href="/admin/">Transport office</a>}
-
-      <div className="flex gap-6">
-
-
-        <button
-          onClick={() => navigate("/dashboard")}
-          className="text-gray-600 hover:text-blue-600"
-        >
-          Home
-        </button>
-
-
-
-        <button
-          onClick={() => navigate("/tracking")}
-          className="text-gray-600 hover:text-blue-600"
-        >
-          Tracking
-        </button>
-
-
-
-        <button
-          onClick={() => navigate("/notifications")}
-          className="text-gray-600 hover:text-blue-600"
-        >
-          🔔
-        </button>
-
-
-
-        <button
-          onClick={() => navigate("/profile")}
-          className="text-gray-600 hover:text-blue-600"
-        >
-          👤
-        </button>
-
-
-
-        <button
-          onClick={() => navigate("/settings")}
-          className="text-gray-600 hover:text-blue-600"
-        >
-          ⚙️
-        </button>
-
-
-      </div>
-
-
-    </nav>
-
-  );
+export default function Navbar(){
+  const {user} = useAuth()
+  const {pathname} = useLocation()
+  const navigate = useNavigate()
+  return <header className="bg-[#10294f] text-white">
+    <div className="mx-auto max-w-6xl flex flex-wrap items-center gap-3 px-4 py-3">
+      <Link to="/dashboard" className="flex items-center gap-3 mr-auto">
+        <BusFront size={30} aria-hidden="true"/>
+        <div className="border-l border-blue-300 pl-3">
+          <strong>SRGEC Transport</strong>
+          <div className="text-sm text-blue-100">{new Date().toLocaleDateString('en-IN',{dateStyle:'medium'})}</div>
+        </div>
+      </Link>
+      {user.role==='admin' && <a className="underline" href="/admin/">Transport office</a>}
+      <nav aria-label="Primary" className="destinations">
+        {destinations.map(([name,path,Icon])=>
+          <button key={path} aria-current={pathname===path?'page':undefined} onClick={()=>navigate(path)}>
+            <Icon size={21} aria-hidden="true"/>{name}
+          </button>)}
+      </nav>
+    </div>
+  </header>
 }
-
-
-export default Navbar;
