@@ -22,3 +22,4 @@ main{padding-bottom:60px}
 .bar strong{width:100%}
 button{font-size:14px}
 }
+.trip-review summary{cursor:pointer;padding:12px 0;font-weight:600;border-bottom:1px solid #dae3ef}

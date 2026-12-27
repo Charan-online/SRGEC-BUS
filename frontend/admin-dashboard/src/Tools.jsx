@@ -78,29 +78,62 @@ export function Drivers({records,buses,save}){
   </section>
 }
 
+const iso=time=>new Date(time).toISOString()
+const localTime=time=>new Date(time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})
+
+function download(rows,file){
+  const blob=new Blob([Papa.unparse(rows,{escapeFormulae:true})],{type:'text/csv;charset=utf-8'})
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob)
+  link.download=file
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+
 export function Report({api,buses}){
   const [rows,set]=useState([])
   const [status,message]=useState('')
+  const [gaps,filter]=useState(false)
+  const [busy,setBusy]=useState(false)
   async function run(e){
     e.preventDefault()
     const {bus,start,end}=Object.fromEntries(new FormData(e.target))
     const params=new URLSearchParams({bus})
-    if(start)params.set('from',new Date(start+'T00:00:00').getTime())
-    if(end)params.set('to',new Date(end+'T23:59:59.999').getTime()+1)
-    set([]);message('Loading...')
+    if(start)params.set('from',Date.parse(start+'T00:00:00+05:30'))
+    if(end)params.set('to',Date.parse(end+'T00:00:00+05:30')+86400000)
+    set([]);filter(false);setBusy(true);message('Loading...')
     try{
       const trips=await api('admin/report?'+params)
-      set(trips.map(t=>({trip:t.id,bus:t.bus,start:new Date(t.started).toISOString(),end:t.ended?new Date(t.ended).toISOString():'Active',minutes:t.ended?Math.round((t.ended-t.started)/60000):'',observed:t.observed,total:t.total})))
+      set(trips)
       message(trips.length+' trips found')
     }catch(err){message(err.message)}
+    finally{setBusy(false)}
   }
+  const ended=rows.filter(t=>t.ended!=null)
+  const incomplete=ended.filter(t=>t.observed<t.total)
+  const visible=gaps?incomplete:rows
+  const total=ended.reduce((n,t)=>n+t.total,0)
+  const confirmed=ended.reduce((n,t)=>n+t.observed,0)
   return <section><h2>Trip report</h2>
-    <form onSubmit={run}><div className="fields">
+    <form onSubmit={run} onChange={()=>{set([]);message('')}}><fieldset disabled={busy}><div className="fields">
       <label>Bus<select name="bus"><option value="">All buses</option>{buses.map(b=><option key={b.id}>{b.id}</option>)}</select></label>
-      <label>From<input type="date" name="start"/></label><label>Through<input type="date" name="end"/></label>
-    </div><button>Run report</button></form>
-    <p>{status}</p>
-    {!!rows.length && <a download="trips.csv" href={'data:text/csv;charset=utf-8,'+encodeURIComponent(Papa.unparse(rows,{escapeFormulae:true}))}>Download CSV (UTC)</a>}
-    {rows.map(r=><p key={r.trip}>{r.bus} / #{r.trip} / {new Date(r.start).toLocaleString()} / {r.end==='Active'?'Active':r.minutes+' min'} / {r.observed} of {r.total} stops confirmed</p>)}
+      <label>From (IST)<input type="date" name="start"/></label><label>Through (IST)<input type="date" name="end"/></label>
+    </div><button className="primary">Run report</button></fieldset></form>
+    <p aria-live="polite">{status}</p>
+    {!!rows.length && <>
+      <h3>GPS coverage for ended trips</h3>
+      <div className="metrics">{[['Ended trips',ended.length],['Confirmed stops',confirmed],['Unconfirmed stops',total-confirmed],['Coverage',total?(100*confirmed/total).toFixed(1)+'%':'N/A']].map(([label,value])=>
+        <div key={label}>{label}<strong>{value}</strong></div>)}</div>
+      <p>Missing GPS evidence does not establish that a bus missed a stop. Times shown in IST.</p>
+      <label><input type="checkbox" checked={gaps} onChange={e=>filter(e.target.checked)}/> Only ended trips with unconfirmed stops ({incomplete.length})</label>
+      {!!visible.length && <div className="line">
+        <button onClick={()=>download(visible.map(t=>({trip:t.id,bus:t.bus,start:iso(t.started),end:t.ended?iso(t.ended):'Active',minutes:t.ended?Math.round((t.ended-t.started)/60000):'',observed:t.observed,total:t.total})),'trips.csv')}>Download CSV (UTC)</button>
+        <button onClick={()=>download(visible.flatMap(t=>t.arrivals.map((a,i)=>({trip:t.id,bus:t.bus,start:iso(t.started),sequence:i+1,stop:a.name,status:a.status,arrival:a.observedAt==null?'':iso(a.observedAt)}))),'stops.csv')}>Download stops (UTC)</button>
+      </div>}
+      {visible.map(t=><details key={t.id} className="trip-review">
+        <summary>{t.bus} / #{t.id} / {localTime(t.started)} / {t.ended?Math.round((t.ended-t.started)/60000)+' min':'Active'} / {t.observed} of {t.total} stops confirmed</summary>
+        <ol>{t.arrivals.map((a,i)=><li key={i}>{a.name} &middot; {a.status} {a.observedAt!=null && localTime(a.observedAt)}</li>)}</ol>
+      </details>)}
+    </>}
   </section>
 }

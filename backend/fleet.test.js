@@ -134,11 +134,20 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   assert.equal(recovered.reached,1)
   assert.equal(recovered.stops[0].observedAt,undefined)
   assert.equal(recovered.stops[1].observedAt,resumed.started+1000)
+  await call('admin/report',student,undefined,403)
+  const review=(await call('admin/report?bus=B1',admin)).find(t=>t.id===resumed.trip)
+  assert.deepEqual(review.arrivals,[
+    {name:'A',status:'Passed without confirmation',observedAt:null},
+    {name:'B',status:'Confirmed',observedAt:resumed.started+1000}
+  ])
   db.prepare('UPDATE fixes SET at=at-1860000 WHERE trip=?').run(resumed.trip)
   const restarted = await call('gps/start',first,{},201)
   assert.notEqual(restarted.trip,resumed.trip)
+  const firstStatus=async()=> (await call('admin/report',admin)).find(t=>t.id===restarted.trip).arrivals[0].status
+  assert.equal(await firstStatus(),'Pending')
   assert.equal((await fleet()).buses[0].stops[1].observedAt,undefined)
   await call('admin/device',admin,{id:'B1',revoke:true})
+  assert.equal(await firstStatus(),'No arrival recorded')
   await call('gps/start',first,{},401)
   await call('admin/assign',admin,{student:'s1',bus:'B1',stop:null},204)
   assert.deepEqual((await fleet()).buses,[])

@@ -131,6 +131,7 @@ export default function App(){
   const [token,setToken] = useState('')
   const [busy,setBusy] = useState(false)
   const [revision,setRevision] = useState(0)
+  const view=['Students','Drivers','Trips','Audit'].includes(tab)?tab.toLowerCase():'fleet'
   useEffect(()=>{
     function check(event){
       if (event.persisted || event.key==='srgec.session') location.replace('/')
@@ -148,7 +149,7 @@ export default function App(){
           verified=true
         }
         const start = Date.now()
-        const [fleet,records] = await Promise.all(['fleet','admin/records'].map(p=>api(p,null,control.signal)))
+        const [fleet,records] = await Promise.all(['fleet','admin/records?view='+view].map(p=>api(p,null,control.signal)))
         if(control.signal.aborted) return
         if(fleet.role!=='admin') return location.replace('/')
         clearTimeout(expiry)
@@ -161,7 +162,7 @@ export default function App(){
             next = Math.min(next,b.remainingMs-elapsed)
             return b
           })
-          setData({...fleet,buses,records})
+          setData({...fleet,buses,records,view})
           if(Number.isFinite(next)) expiry = setTimeout(update,next)
         }
         update()
@@ -180,7 +181,7 @@ export default function App(){
       window.removeEventListener('storage',check)
       window.removeEventListener('pageshow',check)
     }
-  },[revision])
+  },[revision,view])
   function open(name,bus=null){
     setTab(name); setEdit(bus); setMessage(''); setToken('')
   }
@@ -199,7 +200,7 @@ export default function App(){
       return false
     } finally {setBusy(false)}
   }
-  const {buses=[],records,notices=[]} = data || {}
+  const {buses=[],records,notices=[]} = data?.view===view ? data : {}
   return <>
     <header><div className="bar"><strong>SRGEC <span>Transport office</span></strong>
       <a href="/dashboard">Tracking map</a>
@@ -216,10 +217,11 @@ export default function App(){
       {!failure && buses.some(b=>b.status==='Offline' && data.now-(b.at??b.started)>=45000) &&
         <p role="alert">GPS signal lost for {buses.filter(b=>b.status==='Offline' && data.now-(b.at??b.started)>=45000).map(b=>b.id).join(', ')}. Contact the driver or end the trip in Fleet.</p>}
       {!data && !failure && <p>Checking office access…</p>}
-      {data && <fieldset disabled={busy || failure}>
+      {data && data.view!==view && !failure && <p role="status">Loading records?</p>}
+      {data?.view===view && <fieldset disabled={busy || failure}>
         {tab==='Fleet' && <>
           <h1>Fleet overview</h1>
-          <div className="metrics">{[['Buses',buses.length],['Live',buses.filter(b=>b.location).length],['Offline',buses.filter(b=>b.status==='Offline').length],['Students',records.students.length]].map(([label,n])=>
+          <div className="metrics">{[['Buses',buses.length],['Live',buses.filter(b=>b.location).length],['Offline',buses.filter(b=>b.status==='Offline').length],['Students',records.studentCount]].map(([label,n])=>
             <div key={label}>{label}<strong>{failure?'—':n}</strong></div>)}</div>
           {!buses.length && <section>Use Add bus to register your first route.</section>}
           {buses.map(b=><section key={b.id}>

@@ -3,14 +3,27 @@ const bcrypt = require('bcrypt')
 
 function office(app,db) {
   app.get('/api/admin/records',(req,res)=>{
-    const students = db.prepare("SELECT id,name FROM users WHERE role='student' ORDER BY id").all()
-    const assignments = db.prepare('SELECT student,bus,stop FROM assignments ORDER BY student,bus').all()
-    const trips = db.prepare('SELECT id,bus,started,ended,stops FROM trips ORDER BY id DESC LIMIT 100').all()
-      .map(({stops,...trip})=>({...trip,observed:JSON.parse(stops).filter(stop=>stop.observedAt).length}))
-    const suspended = db.prepare('SELECT student FROM suspended').all().map(row=>row.student)
-    const drivers=db.prepare('SELECT id,name,bus FROM drivers ORDER BY id').all()
-    const audit=db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 200').all()
-    res.json({students,assignments,trips,suspended,drivers,audit})
+    const {view='all'}=req.query
+    if(view==='fleet') return res.json(db.prepare("SELECT count(*) AS studentCount FROM users WHERE role='student'").get())
+    if(!['all','students','drivers','audit','trips'].includes(view))
+      return res.status(400).json({error:'Unknown records view'})
+    const result={}
+    if(view==='all'||view==='students'){
+      result.students = db.prepare("SELECT id,name FROM users WHERE role='student' ORDER BY id").all()
+      result.assignments = db.prepare('SELECT student,bus,stop FROM assignments ORDER BY student,bus').all()
+      result.suspended = db.prepare('SELECT student FROM suspended').all().map(row=>row.student)
+    }
+    if(view==='all'||view==='drivers'){
+      result.drivers=db.prepare('SELECT id,name,bus FROM drivers ORDER BY id').all()
+    }
+    if(view==='all'||view==='audit'){
+      result.audit=db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 200').all()
+    }
+    if(view==='all'||view==='trips'){
+      result.trips = db.prepare('SELECT id,bus,started,ended,stops FROM trips ORDER BY id DESC LIMIT 100').all()
+        .map(({stops,...trip})=>({...trip,observed:JSON.parse(stops).filter(stop=>stop.observedAt).length}))
+    }
+    res.json(result)
   })
 
   app.post('/api/admin/students',async (req,res)=>{

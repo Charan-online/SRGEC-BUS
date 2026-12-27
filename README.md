@@ -1,5 +1,35 @@
 # SRGEC BUS
 
+Students can compare buses approaching their pickup stop, follow a journey and receive arrival reminders. Drivers share GPS fixes from a phone or vehicle tracker. Transport staff manage service changes and review which arrivals the tracker confirmed.
+
+## Try the local demo
+
+From a source checkout with Node 24.14 or newer in the 24.x series, run these commands once to install and build.
+
+```sh
+npm ci
+npm ci --prefix backend
+npm ci --prefix frontend/student-app
+npm ci --prefix frontend/admin-dashboard
+npm run build
+```
+
+Run `npm run demo` after building. For the prebuilt Node archive, install backend dependencies only. Use a development shell with NODE_ENV unset. The demo listens on a random loopback port, prints a temporary password and uses an in-memory database independent of DB_PATH. Keep the terminal open.
+
+1. Open the printed URL as **STUDENT**. Watch B12 approach Library. The simulated bus sends a position every four seconds and repeats the route in about six minutes.
+2. Open the same URL in a separate private browser session as **OFFICE**. Check Fleet and publish a test alert. Verify it appears for the student.
+3. In Trips, run the report. Expand the ended trip and inspect Library. Two of three stops have GPS evidence. Export the stop CSV to inspect the timestamps.
+4. Stop with Ctrl+C. Restart to reset the data and password, including after manually ending the simulated trip. Use synthetic data only.
+
+## How it works
+
+| Component | Responsibility |
+| --- | --- |
+| Vehicle phone or gpsd client | Sends authenticated locations to the [GPS API](gps-tracker/README.md). |
+| Node and SQLite | Validate readings, preserve trip stop order, estimate arrival times and apply route assignments. |
+| Student app | Ranks eligible pickups and drops stale positions from the map. |
+| Transport office | Polls fleet status and requests records for the active tab. Fleet needs only a student count from the records API. |
+
 One Node 24 process serves the student application at /, the transport office at /admin/ and JSON APIs at /api/. SQLite requires a writable local disk and one application instance. The browser polls every five seconds. A device must implement the [GPS protocol](gps-tracker/README.md). No accounts or vehicles are created by default.
 
 ## Confirm a deployment
@@ -116,3 +146,9 @@ For supervised trips open /tracker/ over HTTPS on the stationary bus, verify its
 ## Manage account access
 
 Use Profile ? Change password to replace an office-issued password. This signs out every session for that account. Administrators can reach their own profile from Tracking map. For a student leaving the service, choose Students ? Suspend access. This revokes sessions and releases all assigned seats. The account stays in the directory. Reset the password before restoring access if credentials may have been disclosed. Restoring access leaves assignments empty until the office explicitly adds them.
+
+## Phase 5 trip review
+
+In the transport office, open Trips and run a report for up to 1,000 trip starts. Dates include both selected days in IST. Expand a trip for the original stop order and GPS timestamps. Coverage divides confirmed stops by all scheduled stops across ended trips, including early closures. Active trips are excluded. The unconfirmed filter narrows the list and both UTC CSV downloads while the totals retain the whole date and bus selection. Missing GPS evidence alone cannot establish a missed pickup. Run the report again to refresh it.
+
+[Phase 5 report](SRGEC-BUS-Phase-5.pdf)

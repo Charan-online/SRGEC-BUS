@@ -48,11 +48,16 @@ function admin(app,db){
     const {bus='',from='0',to='8640000000000000'}=req.query
     if(typeof bus!=='string'|| !Number.isFinite(+from)|| !Number.isFinite(+to)|| +from>=+to)
       return res.status(400).json({error:'Check date range'})
-    const rows=db.prepare(`SELECT id,bus,started,ended,stops FROM trips WHERE started>=? AND started<? AND (?='' OR bus=?) ORDER BY started DESC LIMIT 1001`).all(+from,+to,bus,bus)
+    const rows=db.prepare(`SELECT id,bus,started,ended,reached,stops FROM trips WHERE started>=? AND started<? AND (?='' OR bus=?) ORDER BY started DESC LIMIT 1001`).all(+from,+to,bus,bus)
     if(rows.length>1000) return res.status(400).json({error:'Over 1000 trips. Narrow the dates.'})
     res.json(rows.map(({stops,...t})=>{
       const route=JSON.parse(stops)
-      return {...t,total:route.length,observed:route.filter(s=>s.observedAt).length}
+      const arrivals=route.map(({name,observedAt},index)=>({
+        name,observedAt:observedAt ?? null,
+        status:observedAt!=null?'Confirmed':index<=t.reached?'Passed without confirmation':
+          t.ended==null?'Pending':'No arrival recorded'
+      }))
+      return {...t,arrivals,total:route.length,observed:arrivals.filter(s=>s.observedAt!=null).length}
     }))
   })
   app.post('/api/admin/drivers',async(req,res)=>{

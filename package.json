@@ -1,7 +1,7 @@
 {
   "name": "srgec-bus",
   "version": "1.0.0",
-  "description": "",
+  "description": "Campus bus tracking, pickup recommendations and transport office operations",
   "main": "backend/server.js",
   "scripts": {
     "start": "node backend/server.js",
@@ -12,7 +12,8 @@
     "test:rush": "node tests/rush.mjs",
     "release": "npm run build && node deployment/release.mjs",
     "test:release": "node tests/browser.mjs --packaged",
-    "check:release": "node backend/check-release.js"
+    "check:release": "node backend/check-release.js",
+    "demo": "node backend/demo.js"
   },
   "keywords": [],
   "author": "",
