@@ -13,17 +13,26 @@
     "release": "npm run build && node deployment/release.mjs",
     "test:release": "node tests/browser.mjs --packaged",
     "check:release": "node backend/check-release.js",
-    "demo": "node backend/demo.js"
+    "demo": "node backend/demo.js",
+    "format:check": "prettier --check \"backend/*.js\" \"frontend/live.mjs\" \"frontend/*/src/**/*.{jsx,js}\" \"tests/*.mjs\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=70 backend/*.test.js tests/*.test.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
   },
   "private": true,
   "engines": {
     "node": ">=24.14 <25"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 105,
+    "endOfLine": "lf"
   }
 }

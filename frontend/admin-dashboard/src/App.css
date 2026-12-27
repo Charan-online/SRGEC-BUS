@@ -46,3 +46,11 @@ input,select,textarea { border-color:#8193ac }
   nav { margin:16px 0; display:flex; gap:6px }
   nav button { flex:1 0 auto }
 }
+
+.table-scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:left}
+thead{background:#edf4ff;color:#164785}
+td,th{padding:14px;border-bottom:1px solid #d4deed;white-space:nowrap}
+.metrics div{border-top:3px solid #2964bd}
+nav button{flex-grow:1}
+nav button[aria-pressed=true]{box-shadow:0 3px 8px #195aca26}

@@ -1,10 +1,4 @@
-function Button({
-  children,
-  type = "button",
-  onClick,
-  className = "",
-  ...props
-}) {
+function Button({ children, type = 'button', onClick, className = '', ...props }) {
   return (
     <button
       {...props}
@@ -28,7 +22,7 @@ function Button({
     >
       {children}
     </button>
-  );
+  )
 }
 
-export default Button;
+export default Button

@@ -20,27 +20,44 @@ function openDatabase(file = process.env.DB_PATH || 'srgec.sqlite') {
     );
     CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
   `)
+  require('./migrations')(db)
   return db
 }
 
-const validId = id => typeof id === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(id)
-async function createUser(db, {id, name, password, role}) {
-  if (!validId(id) || typeof name !== 'string' || !name.trim() || name.length > 100 ||
-      !['student','admin'].includes(role) || typeof password !== 'string' ||
-      password.trim().length < 12 || Buffer.byteLength(password) > 72) {
-    throw Error('Invalid account. Use a valid ID, name, role and password of 12 characters or more (72 bytes maximum).')
+const validId = (id) => typeof id === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(id)
+async function createUser(db, { id, name, password, role }) {
+  if (
+    !validId(id) ||
+    typeof name !== 'string' ||
+    !name.trim() ||
+    name.length > 100 ||
+    !['student', 'admin'].includes(role) ||
+    typeof password !== 'string' ||
+    password.trim().length < 12 ||
+    Buffer.byteLength(password) > 72
+  ) {
+    throw Error(
+      'Invalid account. Use a valid ID, name, role and password of 12 characters or more (72 bytes maximum).',
+    )
   }
   const hash = await bcrypt.hash(password, 12)
   db.prepare('INSERT INTO users VALUES(?,?,?,?)').run(id.toUpperCase(), name.trim(), hash, role)
 }
-module.exports = {openDatabase, createUser, validId}
+module.exports = { openDatabase, createUser, validId }
 
 if (require.main === module) {
   require('dotenv').config()
-  if (process.env.NODE_ENV==='production' && !require('node:path').isAbsolute(process.env.DB_PATH || '')) throw Error('Set DB_PATH')
+  if (
+    process.env.NODE_ENV === 'production' &&
+    !require('node:path').isAbsolute(process.env.DB_PATH || '')
+  )
+    throw Error('Set DB_PATH')
   const [id, name, role] = process.argv.slice(2)
   const db = openDatabase()
-  createUser(db, {id, name, role, password: process.env.ACCOUNT_PASSWORD})
-    .catch(error => { console.error(error.message); process.exitCode = 1 })
+  createUser(db, { id, name, role, password: process.env.ACCOUNT_PASSWORD })
+    .catch((error) => {
+      console.error(error.message)
+      process.exitCode = 1
+    })
     .finally(() => db.close())
 }

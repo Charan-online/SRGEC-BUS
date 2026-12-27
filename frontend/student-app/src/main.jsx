@@ -7,8 +7,18 @@ import { AuthProvider } from './context/AuthContext'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>{/^\/tracker\/?$/.test(location.pathname) ? <Tracker/> : <BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter>}</React.StrictMode>
+  <React.StrictMode>
+    {/^\/tracker\/?$/.test(location.pathname) ? (
+      <Tracker />
+    ) : (
+      <BrowserRouter>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </BrowserRouter>
+    )}
+  </React.StrictMode>,
 )
 
 if ('serviceWorker' in navigator && !location.pathname.startsWith('/tracker'))
-  navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline view unavailable'))
+  navigator.serviceWorker.register('/sw.js').catch(() => console.warn('Offline view unavailable'))

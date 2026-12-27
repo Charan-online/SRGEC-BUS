@@ -1,4 +1,4 @@
-function Card({ children, className = "" }) {
+function Card({ children, className = '' }) {
   return (
     <div
       className={`
@@ -13,7 +13,7 @@ function Card({ children, className = "" }) {
     >
       {children}
     </div>
-  );
+  )
 }
 
-export default Card;
+export default Card

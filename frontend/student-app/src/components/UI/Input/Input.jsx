@@ -1,11 +1,4 @@
-function Input({
-  type = "text",
-  placeholder,
-  value,
-  onChange,
-  className = "",
-  ...props
-}) {
+function Input({ type = 'text', placeholder, value, onChange, className = '', ...props }) {
   return (
     <input
       {...props}
@@ -31,7 +24,7 @@ function Input({
         ${className}
       `}
     />
-  );
+  )
 }
 
-export default Input;
+export default Input

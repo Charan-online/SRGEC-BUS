@@ -1,15 +1,21 @@
-import { Navigate, useLocation } from "react-router-dom";
-import useAuth from "../../hooks/UseAuth";
+import { Navigate, useLocation } from 'react-router-dom'
+import useAuth from '../../hooks/UseAuth'
 
 function ProtectedRoute({ children }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth()
 
-  const {pathname,search}=useLocation()
+  const { pathname, search } = useLocation()
   if (!isAuthenticated) {
-    return <Navigate to="/" state={{reminder:pathname==="/tracking" && search ? search : null}} replace />;
+    return (
+      <Navigate
+        to="/"
+        state={{ reminder: pathname === '/tracking' && search ? search : null }}
+        replace
+      />
+    )
   }
 
-  return children;
+  return children
 }
 
-export default ProtectedRoute;
+export default ProtectedRoute

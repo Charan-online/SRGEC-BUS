@@ -32,6 +32,22 @@ Run `npm run demo` after building. For the prebuilt Node archive, install backen
 
 One Node 24 process serves the student application at /, the transport office at /admin/ and JSON APIs at /api/. SQLite requires a writable local disk and one application instance. The browser follows authenticated change signals and falls back to five-second polling. A device must implement the [GPS protocol](gps-tracker/README.md). No accounts or vehicles are created by default.
 
+## Operations and arrival accuracy
+
+Upgrade with a private backup and a single stopped application instance. Install locked dependencies and rebuild before restarting. Opening the database applies new schema steps in a transaction. The existing baseline tables still use their original initialization. Restore the backup to a new file with the previous release for rollback.
+
+Open **Operations** in the transport office to check connections, process uptime, pending notifications, authenticator status and measured ETA error. The first valid next-stop estimate from at least 150 metres away is compared with its GPS-confirmed arrival. Unconfirmed stops are excluded. Reporting uses 30 days of predictions. Compare sample counts alongside errors and validate GPS observations against field records.
+
+Notification jobs and reminder claims are committed together in SQLite. The single worker retries transient failures with delays, rechecks subscriptions and eligibility, and reclaims interrupted sends after 15 seconds. A provider can accept a message before the worker records success, so duplicates remain possible. Provider counters reset on restart. This measures provider acceptance, not phone delivery.
+
+### Office sign-in
+
+Office sessions last at most eight hours. MFA is optional until enrolled for each administrator. On the application host use a trusted private interactive terminal with the correct DB_PATH. Run `node backend/mfa.js OFFICE` or `docker compose exec app node backend/mfa.js OFFICE`, substituting the actual administrator ID. Enter the displayed key into a time-based authenticator, confirm the six-digit code, then use the next code at login. This revokes that account's sessions. Repeat on the trusted host to replace a lost authenticator. Never share terminal output. The database and backups contain MFA secrets and require access controls and encryption at rest.
+
+### Engineering checks
+
+Use `npm run format:check`, `npm run lint`, `npm run build`, then `npm run test:coverage`. The coverage gate applies to code loaded by the Node tests, with minimums of 80 percent lines and 70 percent branches. Browser workflows are checked separately. Run `npm run test:rush` for a local load sample and `npm run test:browser` for Chrome.
+
 ## Phase 7 live updates
 
 The student app and office share `frontend/live.mjs`. After the first successful HTTP refresh, each opens a same-origin WebSocket at `/api/live`. The server sends a sync signal on connection and after successful office changes. GPS changes are grouped over 200 ms and signalled to administrators and students eligible for the affected buses. Messages carry no coordinates, names or session tokens. The normal API checks permissions on each read.
