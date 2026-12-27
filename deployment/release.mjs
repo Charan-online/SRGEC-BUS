@@ -6,9 +6,13 @@ import {verifyBundles} from '../backend/readiness.js'
 import assert from 'node:assert/strict'
 
 // Use an explicit allowlist. Never package a working database, .env or local dependencies.
+const tripReport = 'docs/reports/SRGEC-BUS-Phase-5.pdf'
 const files = new Set([
+  '.gitattributes','docs/reports/README.md','docs/reports/SRGEC-BUS-Project-Report.pdf',
+  'docs/reports/SRGEC-BUS-Hiring-Review.pdf',
+  ...Array.from({length:8},(_,i)=>'docs/reports/SRGEC-BUS-Phase-'+(i+1)+'.pdf'),
   '.gitignore','.dockerignore','.env.example','.github/workflows/check.yml',
-  'Dockerfile','README.md','SRGEC-BUS-Phase-5.pdf','compose.yaml','package.json','package-lock.json',
+  'Dockerfile','README.md','compose.yaml','package.json','package-lock.json',
   'frontend/live.mjs','deployment/Caddyfile','deployment/release.mjs','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service',
   'backend/package.json','backend/package-lock.json'
 ])
@@ -48,7 +52,7 @@ function archive(name,entries){
 verifyBundles()
 const runtime = new Set([...files].filter(file=>
   ['package.json','package-lock.json','README.md','.env.example','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service'].includes(file) ||
-  file==='SRGEC-BUS-Phase-5.pdf' || (file.startsWith('backend/') && !file.endsWith('.test.js'))
+  file===tripReport || (file.startsWith('backend/') && !file.endsWith('.test.js'))
 ))
 for (const app of ['student-app','admin-dashboard']) {
   const folder = 'frontend/'+app+'/dist'

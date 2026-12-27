@@ -2,6 +2,17 @@
 
 Students can compare buses approaching their pickup stop, follow a journey and receive arrival reminders. Drivers share GPS fixes from a phone or vehicle tracker. Transport staff manage service changes and review which arrivals the tracker confirmed.
 
+## Repository guide
+
+| Directory | Contents |
+| --- | --- |
+| `backend/` | HTTP API, WebSocket server, SQLite migrations and backend tests |
+| `frontend/` | Student app, driver tracker, transport office and shared refresh logic |
+| [gps-tracker](gps-tracker/README.md) | Vehicle hardware setup and GPS protocol |
+| `deployment/` | Caddy configuration and release packaging |
+| `tests/` | Browser, load, restart and release checks |
+| [docs/reports](docs/reports/) | Project reports and engineering reviews |
+
 ## Try the local demo
 
 From a source checkout with Node 24.14 or newer in the 24.x series, run these commands once to install and build.
@@ -169,10 +180,10 @@ For supervised trips open /tracker/ over HTTPS on the stationary bus, verify its
 
 ## Manage account access
 
-Use Profile ? Change password to replace an office-issued password. This signs out every session for that account. Administrators can reach their own profile from Tracking map. For a student leaving the service, choose Students ? Suspend access. This revokes sessions and releases all assigned seats. The account stays in the directory. Reset the password before restoring access if credentials may have been disclosed. Restoring access leaves assignments empty until the office explicitly adds them.
+Use **Profile > Change password** to replace an office-issued password. This signs out every session for that account. Administrators can reach their own profile from Tracking map. For a student leaving the service, choose **Students > Suspend access**. This revokes sessions and releases all assigned seats. The account stays in the directory. Reset the password before restoring access if credentials may have been disclosed. Restoring access leaves assignments empty until the office explicitly adds them.
 
 ## Phase 5 trip review
 
 In the transport office, open Trips and run a report for up to 1,000 trip starts. Dates include both selected days in IST. Expand a trip for the original stop order and GPS timestamps. Coverage divides confirmed stops by all scheduled stops across ended trips, including early closures. Active trips are excluded. The unconfirmed filter narrows the list and both UTC CSV downloads while the totals retain the whole date and bus selection. Missing GPS evidence alone cannot establish a missed pickup. Run the report again to refresh it.
 
-[Phase 5 report](SRGEC-BUS-Phase-5.pdf)
+[Phase 5 report](docs/reports/SRGEC-BUS-Phase-5.pdf)

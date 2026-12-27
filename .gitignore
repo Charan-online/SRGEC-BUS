@@ -1,7 +1,29 @@
+# Dependencies and generated output
 node_modules/
-.env
-*.sqlite*
 dist/
+dist-ssr/
+coverage/
+playwright-report/
+test-results/
+
+# Local configuration and databases
+.env
 .env.*
 !.env.example
+*.local
+*.sqlite*
+
+# Logs and editor files
+logs/
 *.log
+*-debug.log*
+yarn-error.log*
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

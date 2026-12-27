@@ -209,10 +209,13 @@ try {
   await admin.unroute('**/api/fleet')
   await admin.getByText(/GPS signal lost for B12/).waitFor({ state: 'hidden' })
   const student = await pageFor(375, 812)
-  const signals = []
+  let liveSocket
   student.on('websocket', (socket) => {
-    if (socket.url().endsWith('/api/live'))
+    if (socket.url().endsWith('/api/live')) {
+      liveSocket = { socket, signals: [] }
+      const { signals } = liveSocket
       socket.on('framereceived', (frame) => signals.push(frame.payload))
+    }
   })
   await login(student, 's1')
   await student.getByText(/Welcome back, Test Student/).waitFor()
@@ -244,6 +247,7 @@ try {
   await student.getByText('View available buses').click()
   await student.getByText(/Green marker.*B01/).waitFor()
   await student.unroute('**/api/fleet')
+  liveSocket = undefined
   await student.goto('/dashboard')
   await click(student, 'Track Bus')
   await student.getByText('Bus tracking', { exact: true }).waitFor()
@@ -266,7 +270,15 @@ try {
       document.querySelector('.leaflet-overlay-pane path[fill="#047857"]')?.getAttribute('d') !== mid,
     middle,
   )
-  assert.ok(signals.includes('sync') && signals.includes('fleet'), 'expected authenticated GPS updates')
+  // The initial HTTP refresh can animate the marker before the next GPS frame arrives.
+  if (!liveSocket?.signals.includes('fleet')) {
+    const socket = liveSocket?.socket ?? (await student.waitForEvent('websocket'))
+    await socket.waitForEvent('framereceived', (frame) => frame.payload === 'fleet')
+  }
+  assert.ok(
+    liveSocket.signals.includes('sync') && liveSocket.signals.includes('fleet'),
+    'expected authenticated GPS updates',
+  )
   console.log('WebSocket and marker interpolation OK')
   await student.getByLabel('Follow bus').check()
   await student.reload()
