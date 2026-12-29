@@ -72,9 +72,6 @@ function Login() {
               ))}
             </div>
           </div>
-          <a href="/tracker/" className="underline underline-offset-4 text-blue-100">
-            Driver sign-in
-          </a>
         </section>
         <Card className="w-full !border-0 !shadow-none">
           <h1 className="text-slate-900 mb-2">Welcome back</h1>

@@ -30,7 +30,7 @@ function office(app, db) {
       return res.json(
         db.prepare("SELECT count(*) AS studentCount FROM users WHERE role='student'").get(),
       )
-    if (!['all', 'students', 'drivers', 'audit', 'trips'].includes(view))
+    if (!['all', 'students', 'audit', 'trips'].includes(view))
       return res.status(400).json({ error: 'Unknown records view' })
     const result = {}
     if (view === 'all' || view === 'students') {
@@ -42,9 +42,6 @@ function office(app, db) {
         .prepare('SELECT student FROM suspended')
         .all()
         .map((row) => row.student)
-    }
-    if (view === 'all' || view === 'drivers') {
-      result.drivers = db.prepare('SELECT id,name,bus FROM drivers ORDER BY id').all()
     }
     if (view === 'all' || view === 'audit') {
       result.audit = db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 200').all()

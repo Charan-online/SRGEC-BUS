@@ -20,12 +20,6 @@ Raw fixes expire after seven days at the next hourly cleanup. Trip summaries and
 
 After 30 minutes without a fix, the next device request or minute cleanup closes the trip. Set TRIP_IDLE_MINUTES from 5 to 360 and restart to change this. Admins see a signal loss alert after 45 seconds on the next successful dashboard poll. After automatic closure, start a new trip explicitly.
 
-## Foreground vehicle phone
-
-Use a dedicated vehicle phone with a secure connection. While parked, open /tracker/ and enter the 64-character token shown once by the office. Verify the bus ID before choosing Start sharing. Verification sends POST /api/gps/identify and does not collect coordinates. If a trip is open, resume only for the same journey. Permit precise location and wait for Location delivered. The tracker discards positions captured before the trip, duplicates, fixes older than 15 seconds and readings with accuracy worse than 80 metres. When the device supplies no speed, send JSON null. The phone retries a failed upload while the fix is at most 15 seconds old.
-
-The page keeps its token in memory. Keep the page visible, the screen awake and power connected. Phone operating systems may suspend background tabs. This is for supervised foreground use. End the trip with Stop sharing and end trip and wait for confirmation. Closing the browser alone cannot guarantee the server received the end request. If disconnected, retry or ask the office to close the trip. The office can rotate the device credential if a phone is lost.
-
 ## Dedicated Linux background tracker
 
 Use a dedicated Linux vehicle computer with systemd, Node 24 at /usr/bin/node, a synchronized clock and a GPS receiver served by gpsd on localhost port 2947. The service runs independently of a browser. It does not enable background tracking in a phone browser.

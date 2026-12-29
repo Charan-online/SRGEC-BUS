@@ -1,42 +1,10 @@
 const { validId } = require('./db')
 const bcrypt = require('bcrypt')
-const { randomBytes, createHash } = require('node:crypto')
 const validPassword = (p) => typeof p === 'string' && p.trim().length >= 12 && Buffer.byteLength(p) <= 72
-const digest = (t) => createHash('sha256').update(t).digest('hex')
-function setup(app, db, hashes) {
+function setup(db) {
   db.exec(`
-    CREATE TABLE IF NOT EXISTS drivers(id TEXT PRIMARY KEY,name TEXT,bus TEXT REFERENCES buses(id),password TEXT,token TEXT UNIQUE,expires INTEGER);
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,at INTEGER,actor TEXT,action TEXT,target TEXT,status INTEGER);
   `)
-  const attempts = new Map()
-  app.post('/api/driver/login', async (req, res) => {
-    const { id, password } = req.body || {}
-    const key = validId(id) ? id.toUpperCase() : ''
-    const row = db
-      .prepare('SELECT d.* FROM drivers d JOIN buses b ON b.id=d.bus WHERE d.id=? AND b.enabled=1')
-      .get(key)
-    const fail = () => res.status(401).json({ error: 'Check driver credentials and bus availability.' })
-    if (!row || !validPassword(password)) return fail()
-    const item = attempts.get(key)
-    const limit = item?.until > Date.now() ? item : { until: Date.now() + 600000, count: 0 }
-    attempts.set(key, limit)
-    if (++limit.count > 8 || !(await hashes.acquire(res)))
-      return res.status(429).json({ error: 'Try again later.' })
-    try {
-      if (!(await bcrypt.compare(password, row.password))) return fail()
-      const token = randomBytes(32).toString('hex')
-      if (
-        !db
-          .prepare('UPDATE drivers SET token=?,expires=? WHERE id=? AND password=? AND bus=?')
-          .run(digest(token), Date.now() + 12 * 3600000, key, row.password, row.bus).changes
-      )
-        return fail()
-      attempts.delete(key)
-      res.json({ token })
-    } finally {
-      hashes.release()
-    }
-  })
 }
 
 function admin(app, db) {
@@ -92,33 +60,6 @@ function admin(app, db) {
         }
       }),
     )
-  })
-  app.post('/api/admin/drivers', async (req, res) => {
-    const { id, name, bus, password, remove } = req.body || {}
-    const bad = () => res.status(400).json({ error: 'Check driver ID, name, bus and password.' })
-    if (!validId(id)) return bad()
-    if (remove === true) {
-      db.prepare('DELETE FROM drivers WHERE id=?').run(id.toUpperCase())
-      return res.sendStatus(204)
-    }
-    if (
-      !validPassword(password) ||
-      typeof name !== 'string' ||
-      !name.trim() ||
-      name.length > 100 ||
-      !validId(bus) ||
-      !db.prepare('SELECT id FROM buses WHERE id=?').get(bus)
-    )
-      return bad()
-    if (db.prepare('SELECT id FROM drivers WHERE id=?').get(id.toUpperCase()))
-      return res.status(409).json({ error: 'Driver ID already registered.' })
-    db.prepare('INSERT INTO drivers VALUES(?,?,?,?,NULL,NULL)').run(
-      id.toUpperCase(),
-      name.trim(),
-      bus,
-      await bcrypt.hash(password, 12),
-    )
-    res.sendStatus(204)
   })
   app.post('/api/admin/import', async (req, res) => {
     const rows = req.body?.rows

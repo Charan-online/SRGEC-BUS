@@ -35,16 +35,7 @@ async function checkRelease(address) {
     const dir = path.resolve(__dirname, '../frontend', app, 'dist')
     const routes =
       app === 'student-app'
-        ? [
-            '/',
-            '/dashboard',
-            '/tracking',
-            '/tracker/',
-            '/profile',
-            '/route',
-            '/notifications',
-            '/settings',
-          ]
+        ? ['/', '/dashboard', '/tracking', '/profile', '/route', '/notifications', '/settings']
         : [prefix]
     const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
     const scripts = html.match(/src="[^"]+\.js"/g)

@@ -1,4 +1,4 @@
-﻿import { Drivers, Import, Report, RouteMap } from './Tools'
+﻿import { Import, Report, RouteMap } from './Tools'
 import api from './api'
 import Operations from './Operations'
 import useOffice from './useOffice'
@@ -270,9 +270,7 @@ export default function App() {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
-  const view = ['Students', 'Drivers', 'Trips', 'Audit', 'Operations'].includes(tab)
-    ? tab.toLowerCase()
-    : 'fleet'
+  const view = ['Students', 'Trips', 'Audit', 'Operations'].includes(tab) ? tab.toLowerCase() : 'fleet'
   const { data, failure } = useOffice(view, revision)
   function open(name, bus = null) {
     setTab(name)
@@ -332,19 +330,17 @@ export default function App() {
       </header>
       <main id="office" tabIndex={-1}>
         <nav aria-label="Office sections">
-          {['Fleet', 'Add bus', 'Students', 'Alerts', 'Trips', 'Drivers', 'Audit', 'Operations'].map(
-            (name) => (
-              <button key={name} aria-pressed={tab === name} onClick={() => open(name)}>
-                {name}
-              </button>
-            ),
-          )}
+          {['Fleet', 'Add bus', 'Students', 'Alerts', 'Trips', 'Audit', 'Operations'].map((name) => (
+            <button key={name} aria-pressed={tab === name} onClick={() => open(name)}>
+              {name}
+            </button>
+          ))}
         </nav>
         {message && <p role="status">{message}</p>}
         {token && (
           <section>
             <h2>Device token · Save securely now</h2>
-            <p>Open /tracker/ on the vehicle phone and enter the token after the bus ID.</p>
+            <p>Store the token securely on the GPS device for this bus.</p>
             <code>{token}</code> <button onClick={() => setToken('')}>Hide</button>
           </section>
         )}
@@ -379,7 +375,6 @@ export default function App() {
             )}
             {tab === 'Students' && <Students buses={buses} records={records} save={save} />}
             {tab === 'Students' && <Import save={save} />}
-            {tab === 'Drivers' && <Drivers records={records} buses={buses} save={save} />}
             {tab === 'Trips' && <Report api={api} buses={buses} />}
             {tab === 'Audit' && (
               <section>

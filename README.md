@@ -1,13 +1,13 @@
 # SRGEC BUS
 
-Students can compare buses approaching their pickup stop, follow a journey and receive arrival reminders. Drivers share GPS fixes from a phone or vehicle tracker. Transport staff manage service changes and review which arrivals the tracker confirmed.
+Students can compare buses approaching their pickup stop, follow a journey and receive arrival reminders. Vehicle GPS devices send location updates automatically. Transport staff manage service changes and review which arrivals the tracker confirmed.
 
 ## Repository guide
 
 | Directory | Contents |
 | --- | --- |
 | `backend/` | HTTP API, WebSocket server, SQLite migrations and backend tests |
-| `frontend/` | Student app, driver tracker, transport office and shared refresh logic |
+| `frontend/` | Student app, transport office and shared refresh logic |
 | [gps-tracker](gps-tracker/README.md) | Vehicle hardware setup and GPS protocol |
 | `deployment/` | Caddy configuration and release packaging |
 | `tests/` | Browser, load, restart and release checks |
@@ -36,7 +36,7 @@ Run `npm run demo` after building. For the prebuilt Node archive, install backen
 
 | Component | Responsibility |
 | --- | --- |
-| Vehicle phone or gpsd client | Sends authenticated locations to the [GPS API](gps-tracker/README.md). |
+| Vehicle GPS device | Sends authenticated locations to the [GPS API](gps-tracker/README.md). |
 | Node and SQLite | Validate readings, preserve trip stop order, estimate arrival times and apply route assignments. |
 | Student app | Ranks eligible pickups and drops stale positions from the map. |
 | Transport office | Refreshes fleet status and requests records for the active tab. Fleet needs only a student count from the records API. |
@@ -174,9 +174,9 @@ With a trusted Caddy 2 executable installed, set CADDY_BIN to its full path and 
 
 From the repository root with Node and tar available, run npm run release. Run npm run test:release to extract the prebuilt package in a temporary directory, install production dependencies, initialize an isolated office account and verify the browser workflow. Set CADDY_BIN for HTTPS testing. Transfer dist/srgec-bus.tar.gz and its .sha256 companion to the host. Verify the checksum before extracting into an empty directory. Keep the project name stable across Docker Compose updates. The archive includes current source changes, lockfiles, tests, deployment files and the example environment. Supply the actual .env separately.
 
-## Vehicle phone
+## Vehicle GPS
 
-For supervised trips open /tracker/ over HTTPS on the stationary bus, verify its device token, and choose Start sharing. See the [phone setup and limitations](gps-tracker/README.md#foreground-vehicle-phone). This page needs the screen to remain awake. For unattended operation use a dedicated tracker implementing the same protocol.
+Configure a [dedicated tracker](gps-tracker/README.md#dedicated-linux-background-tracker) with the token issued in Fleet. Drivers do not need an account.
 
 ## Manage account access
 

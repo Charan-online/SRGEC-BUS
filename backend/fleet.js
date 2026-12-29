@@ -81,12 +81,7 @@ function devices(app, db) {
     const token = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     const bus =
       token &&
-      (db.prepare('SELECT id,stops FROM buses WHERE device=? AND enabled=1').get(digest(token)) ||
-        db
-          .prepare(
-            'SELECT b.id,b.stops FROM drivers d JOIN buses b ON b.id=d.bus WHERE d.token=? AND d.expires>? AND b.enabled=1',
-          )
-          .get(digest(token), Date.now()))
+      db.prepare('SELECT id,stops FROM buses WHERE device=? AND enabled=1').get(digest(token))
     if (!bus) return reject(res, 'Unknown or disabled device', 401)
     const action = req.params.action
     if (action !== 'identify')

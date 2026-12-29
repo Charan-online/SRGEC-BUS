@@ -87,7 +87,7 @@ test(
       for (const asset of ['/assets/missing.js', '/admin/assets/missing.js']) {
         assert.equal((await fetch(origin + asset)).status, 404)
       }
-      for (const route of ['/', '/tracking', '/tracker/', '/admin/']) {
+      for (const route of ['/', '/tracking', '/admin/']) {
         const page = await fetch(origin + route)
         assert.equal(page.status, 200)
         const html = await page.text()

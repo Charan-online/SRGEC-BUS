@@ -139,21 +139,12 @@ try {
   })
   await click(admin, 'Import 1 students')
   await admin.getByText(/Test Eight .*S8/).waitFor()
-  await click(admin, 'Drivers')
-  await admin.getByLabel('Driver ID').fill('D12')
-  await admin.getByLabel('Driver name').fill('Test Driver')
-  await admin.locator('[name=password]').fill(password)
-  await click(admin, 'Create driver')
-  await admin.getByText(/Test Driver .*D12/).waitFor()
-  const driver = await pageFor(390, 844)
-  await driver.goto('/tracker/')
-  await driver.getByLabel('Driver ID').fill('D12')
-  await driver.locator('[name=password]').fill(password)
-  await click(driver, 'Driver sign in')
-  await driver.getByText('Bus B12', { exact: true }).waitFor()
-  await driver.close()
+  assert.equal(await admin.getByText('Drivers', { exact: true }).count(), 0)
   await click(admin, 'Audit')
-  await admin.getByText(/drivers .*D12/).waitFor()
+  await admin
+    .getByText(/import/i)
+    .first()
+    .waitFor()
   await click(admin, 'Alerts')
   await admin.locator('textarea').fill('Board near the library')
   await click(admin, 'Publish')
@@ -170,34 +161,16 @@ try {
   assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await admin.setViewportSize({ width: 1366, height: 820 })
   await check(admin, 'office')
-  const tracker = await pageFor(390, 844)
-  await tracker.context().grantPermissions([], { origin })
-  await tracker.context().setGeolocation({ latitude: 16.36, longitude: 81.04, accuracy: 5 })
-  await tracker.goto('/tracker/')
-  await tracker.getByLabel('Device token').fill(token)
-  await click(tracker, 'Verify bus')
-  await tracker.getByText('Bus B12', { exact: true }).waitFor()
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM trips').get().n, 0)
-  await click(tracker, 'Start sharing')
-  await tracker.getByText(/Location permission denied/).waitFor()
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM trips').get().n, 0)
-  await tracker.context().grantPermissions(['geolocation'], { origin })
-  await click(tracker, 'Start sharing')
-  await tracker.getByText(/Waiting for a new GPS reading/).waitFor()
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM fixes').get().n, 0)
-  await tracker.route('**/api/gps/location', (route) => route.abort(), { times: 1 })
-  await tracker.context().setGeolocation({ latitude: 16.36001, longitude: 81.04, accuracy: 5 })
-  await tracker.getByText(/GPS update failed/).waitFor()
-  await tracker
-    .getByText('Location delivered')
-    .waitFor()
-    .catch(async (err) => {
-      console.log(await tracker.locator('main').innerText())
-      throw err
+  async function gps(action, data) {
+    const response = await admin.request.post('/api/gps/' + action, {
+      headers: { Authorization: 'Bearer ' + token },
+      data,
     })
-  assert.deepEqual(errors, ['Failed to load resource: net::ERR_FAILED'])
-  errors.pop() // only the deliberately aborted GPS request
-  await check(tracker, 'tracker')
+    assert.ok(response.ok(), await response.text())
+    return response
+  }
+  const { trip: deviceTrip } = await (await gps('start', {})).json()
+  await gps('location', { trip: deviceTrip, at: Date.now(), lat: 16.36001, lng: 81.04, speed: null })
   await admin.route('**/api/fleet', async (route) => {
     const response = await route.fetch()
     const data = await response.json()
@@ -258,7 +231,7 @@ try {
   await check(student, 'tracking')
   const marker = student.locator('.leaflet-overlay-pane path[fill="#047857"]')
   const before = await marker.getAttribute('d')
-  await tracker.context().setGeolocation({ latitude: 16.361, longitude: 81.041, accuracy: 5 })
+  await gps('location', { trip: deviceTrip, at: Date.now(), lat: 16.361, lng: 81.041, speed: null })
   await student.waitForFunction(
     (start) =>
       document.querySelector('.leaflet-overlay-pane path[fill="#047857"]')?.getAttribute('d') !== start,
@@ -283,8 +256,7 @@ try {
   await student.getByLabel('Follow bus').check()
   await student.reload()
   await student.getByText('Bus tracking', { exact: true }).waitFor()
-  await click(tracker, 'Stop sharing and end trip')
-  await tracker.getByText('Trip ended.').waitFor()
+  await gps('end', { trip: deviceTrip })
   await click(admin, 'Trips')
   await click(admin, 'Run report')
   await admin.getByText('Download CSV (UTC)').waitFor()

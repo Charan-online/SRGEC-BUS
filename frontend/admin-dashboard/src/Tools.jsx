@@ -119,59 +119,6 @@ export function Import({ save }) {
   )
 }
 
-export function Drivers({ records, buses, save }) {
-  return (
-    <section>
-      <h2>Driver accounts</h2>
-      <p>Sign in at /tracker/ while parked. Access lasts 12 hours.</p>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault()
-          const form = e.currentTarget
-          if (await save('drivers', Object.fromEntries(new FormData(form)))) form.reset()
-        }}
-      >
-        <div className="fields">
-          <label>
-            Driver ID
-            <input name="id" required />
-          </label>
-          <label>
-            Driver name
-            <input name="name" required />
-          </label>
-          <label>
-            Bus
-            <select name="bus" required>
-              {buses.map((b) => (
-                <option key={b.id}>{b.id}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Password
-            <input name="password" type="password" minLength={12} autoComplete="new-password" required />
-          </label>
-        </div>
-        <button className="primary">Create driver</button>
-      </form>
-      {records.drivers.map((d) => (
-        <div className="line" key={d.id}>
-          {d.name} ({d.id}) / {d.bus}
-          <button
-            onClick={() =>
-              confirm('Revoke access and remove ' + d.id + '?') &&
-              save('drivers', { id: d.id, remove: true })
-            }
-          >
-            Remove driver
-          </button>
-        </div>
-      ))}
-    </section>
-  )
-}
-
 const iso = (time) => new Date(time).toISOString()
 const localTime = (time) => new Date(time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
 

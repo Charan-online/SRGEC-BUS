@@ -114,7 +114,7 @@ function createApp(db, secure = process.env.NODE_ENV === 'production', pushTrans
   })
   require('./fleet').devices(app, db)
   app.locals.live = require('./live')(db, lookup, sessionId, secure)
-  require('./administration').setup(app, db, hashes)
+  require('./administration').setup(db)
   app.use('/api', (req, res, next) => {
     req.user = lookup.get(sessionId(req), Date.now())
     if (!req.user) return res.status(401).json({ error: 'Please sign in again.' })
@@ -130,6 +130,7 @@ function createApp(db, secure = process.env.NODE_ENV === 'production', pushTrans
   app.use('/admin', (req, res) => res.sendStatus(404))
   app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown endpoint' }))
   const dist = path.resolve(__dirname, '../frontend/student-app/dist')
+  app.use('/tracker', (req, res) => res.sendStatus(404))
   app.use(express.static(dist))
   app.use('/assets', (req, res) => res.sendStatus(404))
   app.get('/{*path}', (req, res) => res.sendFile(path.join(dist, 'index.html')))

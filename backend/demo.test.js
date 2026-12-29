@@ -22,7 +22,22 @@ test('isolated demo serves live pickups and scoped office records', async (t) =>
   const path = url + '/api/admin/records?view='
   assert.equal((await fetch(path + 'fleet', student)).status, 403)
   assert.equal((await fetch(path + 'invalid', office)).status, 400)
-  for (const view of ['audit', 'drivers', 'trips', 'students', 'fleet']) {
+  assert.equal((await fetch(url + '/tracker/')).status, 404)
+  assert.equal((await fetch(path + 'drivers', office)).status, 400)
+  for (const endpoint of ['/api/driver/login', '/api/admin/drivers']) {
+    assert.equal(
+      (
+        await fetch(url + endpoint, {
+          ...office,
+          method: 'POST',
+          headers: { ...office.headers, 'Content-Type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      404,
+    )
+  }
+  for (const view of ['audit', 'trips', 'students', 'fleet']) {
     const result = await (await fetch(path + view, office)).json()
     if (view === 'fleet') assert.deepEqual(result, { studentCount: 1 })
     else if (view === 'students')
