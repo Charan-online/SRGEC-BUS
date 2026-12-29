@@ -124,22 +124,72 @@ try {
   const form = admin.locator('form').first()
   await form.locator('[name=id]').fill('S1')
   await form.locator('[name=name]').fill('Test Student')
+  await form.getByLabel('Boarding stop').selectOption('Campus')
+  await form.getByText('Use a college-issued password').click()
   await form.locator('[name=password]').fill(password)
-  await click(admin, 'Create account')
+  await click(admin, 'Save Student')
   await admin.getByText('Test Student · S1').waitFor()
-  await admin.locator('[name=student]').fill('S1')
-  await admin.locator('[name=bus]').selectOption('B12')
-  await admin.locator('[name=stop]').selectOption('Campus')
-  await click(admin, 'Save assignment')
   await admin.getByText('B12 · Campus · Remove').waitFor()
-  await admin.getByLabel('Student CSV').setInputFiles({
+  await click(admin, 'Bulk Import')
+  await admin.getByLabel('Choose CSV or Excel file').setInputFiles({
     name: 'students.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('id,name,password,route,stop\nS8,Test Eight,' + password + ',B12,Station'),
   })
-  await click(admin, 'Import 1 student')
+  await click(admin, 'Import Valid Students (1)')
+  await admin.getByText(/Upload successful. 1 student imported/).waitFor()
+  await admin
+    .getByLabel('Paste spreadsheet rows')
+    .fill('Student ID\tStudent Name\tBoarding Stop\nS1\tExisting\tStation\nS9\tTest Nine\tMissing')
+  await click(admin, 'Review pasted rows')
+  await admin.getByText('Already registered').waitFor()
+  await admin.getByText('Unknown route or stop').waitFor()
+  await admin.getByText('Edit', { exact: true }).click()
+  await admin.locator('.review-row').getByLabel('Boarding stop').selectOption('Station')
+  await click(admin, 'Review changes')
+  await click(admin, 'Import Valid Students (1)')
+  await admin.getByText(/1 student imported. 1 skipped/).waitFor()
+  const downloaded = admin.waitForEvent('download')
+  await click(admin, 'Download Student Credentials')
+  const { readSheet } =
+    await import('../frontend/admin-dashboard/node_modules/read-excel-file/node/index.js')
+  const credentials = await readSheet(await (await downloaded).path())
+  assert.equal(credentials.length, 4)
+  assert.equal(credentials[3][0], 'S9')
+  const generated = await pageFor(390, 844)
+  const checkLogin = await generated.request.post('/api/auth/login', {
+    data: { id: 'S9', password: credentials[3][2] },
+  })
+  assert.equal(checkLogin.status(), 200)
+  await generated.close()
+  await click(admin, 'Import Another File')
+  const { default: writeExcel } =
+    await import('../frontend/admin-dashboard/node_modules/write-excel-file/node/index.js')
+  const sheet = [
+    ['Student ID', 'Student Name', 'Boarding Stop'],
+    ['S10', 'Student Ten', 'station'],
+    ['S11', 'Student Eleven', 'station'],
+  ]
+  await admin
+    .getByLabel('Choose CSV or Excel file')
+    .setInputFiles({
+      name: 'students.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await writeExcel(
+        sheet.map((row) => row.map((value) => ({ value, type: String }))),
+      ).toBuffer(),
+    })
+  await admin.getByText(/2 total/).waitFor()
+  await admin.getByLabel('Select all eligible rows').check()
+  await admin.getByText(/Assign one stop/).click()
+  await admin.locator('details[open]').getByLabel('Boarding stop').selectOption('Campus')
+  await click(admin, 'Apply to selected')
+  await click(admin, 'Review changes')
+  await click(admin, 'Import Valid Students (2)')
+  await admin.getByText(/2 students imported/).waitFor()
+  await click(admin, 'Clear session')
+  await click(admin, 'Manage Students')
   await admin.getByText(/Test Eight .*S8/).waitFor()
-  await admin.getByText('CSV upload successful. 1 student imported.').waitFor()
   assert.equal(await admin.getByText('Drivers', { exact: true }).count(), 0)
   await click(admin, 'Audit')
   await admin
@@ -322,6 +372,7 @@ try {
   await click(student, 'Log out')
   await student.getByLabel('Account ID').waitFor()
   await click(admin, 'Students')
+  await click(admin, 'Manage Students')
   await click(admin.locator('.line').filter({ hasText: 'Test Student' }), 'Suspend access')
   await admin.getByText('Restore access', { exact: true }).waitFor()
   await click(admin, 'Restore access')

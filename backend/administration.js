@@ -1,6 +1,3 @@
-const { validId } = require('./db')
-const bcrypt = require('bcrypt')
-const validPassword = (p) => typeof p === 'string' && p.trim().length >= 12 && Buffer.byteLength(p) <= 72
 function setup(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,at INTEGER,actor TEXT,action TEXT,target TEXT,status INTEGER);
@@ -61,62 +58,6 @@ function admin(app, db) {
       }),
     )
   })
-  app.post('/api/admin/import', async (req, res) => {
-    const rows = req.body?.rows
-    const bad = (error) => res.status(400).json({ error })
-    if (!Array.isArray(rows) || !rows.length || rows.length > 50) return bad('Choose 1 to 50 students.')
-    const seen = new Set()
-    const exists = db.prepare('SELECT id FROM users WHERE id=?')
-    function check() {
-      seen.clear()
-      for (const [i, r] of rows.entries()) {
-        if (
-          !validId(r?.id) ||
-          typeof r.name !== 'string' ||
-          !r.name.trim() ||
-          r.name.length > 100 ||
-          !validPassword(r.password)
-        )
-          return 'Invalid student on row ' + (i + 2)
-        const key = r.id.toUpperCase()
-        if (seen.has(key) || exists.get(key)) return 'Duplicate ID on row ' + (i + 2)
-        seen.add(key)
-        if (
-          (r.route || r.stop) &&
-          (!validId(r.route) ||
-            typeof r.stop !== 'string' ||
-            !db
-              .prepare(
-                `SELECT 1 FROM routed b,json_each(b.stops) j
-          WHERE b.enabled=1 AND b.routeId=? AND json_extract(j.value,'$.name')=?`,
-              )
-              .get(r.route, r.stop))
-        )
-          return 'Unknown route or stop on row ' + (i + 2)
-      }
-    }
-    const error = check()
-    if (error) return bad(error)
-    const hashes = []
-    for (const r of rows) {
-      if (res.destroyed) return
-      hashes.push(await bcrypt.hash(r.password, 12))
-    }
-    const changed = check()
-    if (changed) return bad(changed)
-    db.exec('BEGIN IMMEDIATE')
-    try {
-      for (const [i, r] of rows.entries()) {
-        const key = r.id.toUpperCase()
-        db.prepare("INSERT INTO users VALUES(?,?,?,'student')").run(key, r.name.trim(), hashes[i])
-        if (r.route) db.prepare('INSERT INTO assignments VALUES(?,?,?)').run(key, r.route, r.stop)
-      }
-      db.exec('COMMIT')
-    } catch (e) {
-      db.exec('ROLLBACK')
-      throw e
-    }
-    res.sendStatus(204)
-  })
+  require('./studentImport').studentImport(app, db)
 }
 module.exports = { setup, admin }

@@ -55,3 +55,11 @@ td,th{padding:14px;border-bottom:1px solid #d4deed;white-space:nowrap}
 .metrics div{border-top:3px solid #2964bd}
 nav button{flex-grow:1}
 nav button[aria-pressed=true]{box-shadow:0 3px 8px #195aca26}
+
+.review-row {display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid #dae3ef}
+.review-row label{margin:0}
+.review-row details[open]{grid-column:1/-1}
+.review-row .ready{color:#166534}
+.review-row .issue{color:#9c3412}
+summary{cursor:pointer;color:#164785;font-weight:600;padding:10px 0}
+@media(max-width:680px){.review-row{grid-template-columns:1fr 1fr}.review-row>label{grid-column:1/-1}}

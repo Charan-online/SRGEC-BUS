@@ -1,4 +1,5 @@
-﻿import { Import, Report, RouteMap } from './Tools'
+import Registration from './Registration'
+import { Report, RouteMap } from './Tools'
 import api from './api'
 import Operations from './Operations'
 import useOffice from './useOffice'
@@ -138,24 +139,6 @@ function Students({ records, buses, save }) {
   }
   return (
     <>
-      <form onSubmit={submit('students')}>
-        <h2>Register student</h2>
-        <div className="fields">
-          <label>
-            Student ID
-            <input name="id" required maxLength={64} />
-          </label>
-          <label>
-            Full name
-            <input name="name" required maxLength={100} />
-          </label>
-          <label>
-            Password
-            <input type="password" name="password" autoComplete="new-password" required minLength={12} />
-          </label>
-        </div>
-        <button className="primary">Create account</button>
-      </form>
       <form onSubmit={submit('assign')}>
         <h2>Choose a route and boarding stop</h2>
         <div className="fields">
@@ -272,11 +255,25 @@ export default function App() {
   const [revision, setRevision] = useState(0)
   const view = ['Students', 'Trips', 'Audit', 'Operations'].includes(tab) ? tab.toLowerCase() : 'fleet'
   const { data, failure } = useOffice(view, revision)
+  const [pendingCredentials, setPendingCredentials] = useState(false)
   function open(name, bus = null) {
+    if (tab === 'Students' && name !== tab && pendingCredentials) {
+      if (!confirm('Leave Students and discard undownloaded passwords?')) return
+      setPendingCredentials(false)
+    }
     setTab(name)
     setEdit(bus)
     setMessage('')
     setToken('')
+  }
+  async function runRegistration(task) {
+    setBusy(true)
+    setMessage('')
+    try {
+      await task()
+    } finally {
+      setBusy(false)
+    }
   }
   async function save(path, body) {
     if (busy) return false
@@ -287,7 +284,7 @@ export default function App() {
       const result = await api('admin/' + path, body)
       if (path === 'buses') open('Fleet')
       if (result?.token) setToken(body.id + ' · ' + result.token)
-      if (path !== 'import') setMessage('Changes saved.')
+      setMessage('Changes saved.')
       setRevision((n) => n + 1)
       return true
     } catch (error) {
@@ -310,6 +307,7 @@ export default function App() {
           </strong>
           <a href="/dashboard">Tracking map</a>
           <button
+            disabled={busy}
             onClick={async () => {
               try {
                 await api('auth/logout', {})
@@ -331,7 +329,7 @@ export default function App() {
       <main id="office" tabIndex={-1}>
         <nav aria-label="Office sections">
           {['Fleet', 'Add bus', 'Students', 'Alerts', 'Trips', 'Audit', 'Operations'].map((name) => (
-            <button key={name} aria-pressed={tab === name} onClick={() => open(name)}>
+            <button disabled={busy} key={name} aria-pressed={tab === name} onClick={() => open(name)}>
               {name}
             </button>
           ))}
@@ -373,8 +371,16 @@ export default function App() {
             {tab === 'Add bus' && (
               <BusEditor bus={edit} key={edit?.id || ''} buses={buses} save={save} />
             )}
-            {tab === 'Students' && <Students buses={buses} records={records} save={save} />}
-            {tab === 'Students' && <Import save={save} />}
+            {tab === 'Students' && (
+              <Registration
+                buses={buses}
+                run={runRegistration}
+                pending={setPendingCredentials}
+                refresh={() => setRevision((n) => n + 1)}
+              >
+                <Students buses={buses} records={records} save={save} />
+              </Registration>
+            )}
             {tab === 'Trips' && <Report api={api} buses={buses} />}
             {tab === 'Audit' && (
               <section>

@@ -32,7 +32,11 @@ function createApp(db, secure = process.env.NODE_ENV === 'production', pushTrans
     '/api',
     (req, res, next) => {
       res.set('Cache-Control', 'no-store')
-      if (req.method === 'POST' && req.path.startsWith('/admin/')) {
+      if (
+        req.method === 'POST' &&
+        req.path.startsWith('/admin/') &&
+        req.path !== '/admin/import/preview'
+      ) {
         res.once('finish', () => {
           if (res.statusCode < 300) app.locals.live.changed()
         })
