@@ -269,7 +269,7 @@ export default function Registration({ buses, run, refresh, children, pending })
           form.reset()
           setPlace({})
           say('Student registered successfully. ' + valid[0].id.toUpperCase())
-          if (!another) change('Manage Students')
+          if (!another) change('Search Student')
         } else {
           const skipped = rows.filter((r) => r.skipped).length
           const invalid = rows.length - skipped - done
@@ -291,7 +291,7 @@ export default function Registration({ buses, run, refresh, children, pending })
           e.message +
             ' ' +
             done +
-            ' confirmed. Check the directory before retrying. Reset the password for any account missing from the credentials download.',
+            ' confirmed. Search for the student before retrying. Reset the password for any account missing from the credentials download.',
           { cause: e },
         )
       } finally {
@@ -313,7 +313,7 @@ export default function Registration({ buses, run, refresh, children, pending })
   return (
     <>
       <nav aria-label="Student tasks">
-        {['Add Student', 'Bulk Import', 'Manage Students'].map((m) => (
+        {['Add Student', 'Bulk Import', 'Search Student'].map((m) => (
           <button
             key={m}
             aria-pressed={mode === m}
@@ -364,7 +364,7 @@ export default function Registration({ buses, run, refresh, children, pending })
               >
                 Download Student Credentials
               </button>
-              <button onClick={() => change('Manage Students')}>View Registered Students</button>
+              <button onClick={() => change('Search Student')}>Find registered students</button>
               <button
                 onClick={() => {
                   if (reset()) change('Bulk Import')
@@ -377,7 +377,7 @@ export default function Registration({ buses, run, refresh, children, pending })
           </section>
         )}
       </div>
-      {mode === 'Manage Students' ? (
+      {mode === 'Search Student' ? (
         children
       ) : mode === 'Add Student' ? (
         <form

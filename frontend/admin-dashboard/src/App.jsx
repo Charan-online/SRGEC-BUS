@@ -122,6 +122,16 @@ function BusEditor({ bus, save, buses }) {
 function Students({ records, buses, save }) {
   const [selected, setSelected] = useState('')
   const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const exact = query && records.students.find((s) => s.id.toLowerCase() === query)
+  const matches = !query
+    ? []
+    : exact
+      ? [exact]
+      : records.students.filter(
+          (s) => s.id.toLowerCase().includes(query) || s.name.toLowerCase().includes(query),
+        )
+  const student = matches.length === 1 ? matches[0] : null
   const routes = new Map()
   for (const b of buses.filter((b) => b.enabled)) {
     if (!routes.has(b.routeId)) routes.set(b.routeId, new Set())
@@ -139,80 +149,57 @@ function Students({ records, buses, save }) {
   }
   return (
     <>
-      <form onSubmit={submit('assign')}>
-        <h2>Choose a route and boarding stop</h2>
-        <div className="fields">
-          <label>
-            Student ID
-            <input list="students" name="student" required />
-          </label>
-          <datalist id="students">
-            {records.students
-              .filter((s) => !records.suspended.includes(s.id))
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-          </datalist>
-          <label>
-            Route
-            <select name="bus" required value={selected} onChange={(e) => setSelected(e.target.value)}>
-              <option value="">Choose route</option>
-              {Array.from(routes.keys(), (id) => (
-                <option key={id}>{id}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Boarding stop
-            <select name="stop" required key={selected}>
-              <option value="">Choose stop</option>
-              {Array.from(routes.get(selected) || [], (name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <button className="primary">Save assignment</button>
-      </form>
       <section>
-        <h2>Student directory</h2>
+        <h2>Search Student</h2>
         <input
           type="search"
           aria-label="Find student"
           placeholder="Search by name or ID"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setSelected('')
+          }}
         />
-        {records.students
-          .filter((s) => (s.id + ' ' + s.name).toLowerCase().includes(search.toLowerCase()))
-          .map((s) => (
-            <div className="line" key={s.id}>
-              <strong>
-                {s.name} · {s.id}
-              </strong>
-              {records.suspended.includes(s.id) ? (
-                <button
-                  onClick={() =>
-                    confirm('Restore access for ' + s.id + ' using their current password?') &&
-                    save('suspend', { id: s.id, suspend: false })
-                  }
-                >
-                  Restore access
-                </button>
-              ) : (
-                <button
-                  onClick={() =>
-                    confirm(
-                      'Suspend ' + s.id + ', sign out all sessions and remove all route access?',
-                    ) && save('suspend', { id: s.id, suspend: true })
-                  }
-                >
-                  Suspend access
-                </button>
-              )}
-              {records.assignments
+        {query && (
+          <p role="status">
+            {!matches.length
+              ? 'No students found.'
+              : matches.length > 20
+                ? 'Showing the first 20 matches. Refine your search.'
+                : matches.length === 1
+                  ? '1 student found.'
+                  : matches.length + ' students found.'}
+          </p>
+        )}
+        {matches.slice(0, 20).map((s) => (
+          <div className="line" key={s.id}>
+            <strong>
+              {s.name} · {s.id}
+            </strong>
+            {!student ? (
+              <button onClick={() => setSearch(s.id)}>Select student</button>
+            ) : records.suspended.includes(s.id) ? (
+              <button
+                onClick={() =>
+                  confirm('Restore access for ' + s.id + ' using their current password?') &&
+                  save('suspend', { id: s.id, suspend: false })
+                }
+              >
+                Restore access
+              </button>
+            ) : (
+              <button
+                onClick={() =>
+                  confirm('Suspend ' + s.id + ', sign out all sessions and remove all route access?') &&
+                  save('suspend', { id: s.id, suspend: true })
+                }
+              >
+                Suspend access
+              </button>
+            )}
+            {student &&
+              records.assignments
                 .filter((a) => a.student === s.id)
                 .map((a) => (
                   <button
@@ -225,23 +212,69 @@ function Students({ records, buses, save }) {
                     {a.bus} · {a.stop} · Remove
                   </button>
                 ))}
-            </div>
-          ))}
+          </div>
+        ))}
       </section>
-      <form onSubmit={submit('reset')}>
-        <h2>Reset student password</h2>
-        <div className="fields">
-          <label>
-            Student ID
-            <input required name="id" list="students" />
-          </label>
-          <label>
-            New password
-            <input type="password" required minLength={12} name="password" autoComplete="new-password" />
-          </label>
+      {student && (
+        <div key={student.id}>
+          {!records.suspended.includes(student.id) && (
+            <form onSubmit={submit('assign')}>
+              <h2>Choose a route and boarding stop</h2>
+              <div className="fields">
+                <label>
+                  Student ID
+                  <input name="student" readOnly value={student.id} />
+                </label>
+
+                <label>
+                  Route
+                  <select
+                    name="bus"
+                    required
+                    value={selected}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    <option value="">Choose route</option>
+                    {Array.from(routes.keys(), (id) => (
+                      <option key={id}>{id}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Boarding stop
+                  <select name="stop" required key={selected}>
+                    <option value="">Choose stop</option>
+                    {Array.from(routes.get(selected) || [], (name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <button className="primary">Save assignment</button>
+            </form>
+          )}{' '}
+          <form onSubmit={submit('reset')}>
+            <h2>Reset student password</h2>
+            <div className="fields">
+              <label>
+                Student ID
+                <input readOnly name="id" value={student.id} />
+              </label>
+              <label>
+                New password
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  name="password"
+                  autoComplete="new-password"
+                />
+              </label>
+            </div>
+            <button>Reset password</button>
+          </form>
         </div>
-        <button>Reset password</button>
-      </form>
+      )}{' '}
     </>
   )
 }

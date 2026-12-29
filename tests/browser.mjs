@@ -128,6 +128,12 @@ try {
   await form.getByText('Use a college-issued password').click()
   await form.locator('[name=password]').fill(password)
   await click(admin, 'Save Student')
+  const findStudent = admin.getByLabel('Find student')
+  await findStudent.waitFor()
+  assert.equal(await admin.getByText(/Test Student .*S1/).count(), 0)
+  await findStudent.fill('missing-id')
+  await admin.getByText('No students found.').waitFor()
+  await findStudent.fill('  s1  ')
   await admin.getByText('Test Student · S1').waitFor()
   await admin.getByText('B12 · Campus · Remove').waitFor()
   await click(admin, 'Bulk Import')
@@ -170,15 +176,13 @@ try {
     ['S10', 'Student Ten', 'station'],
     ['S11', 'Student Eleven', 'station'],
   ]
-  await admin
-    .getByLabel('Choose CSV or Excel file')
-    .setInputFiles({
-      name: 'students.xlsx',
-      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      buffer: await writeExcel(
-        sheet.map((row) => row.map((value) => ({ value, type: String }))),
-      ).toBuffer(),
-    })
+  await admin.getByLabel('Choose CSV or Excel file').setInputFiles({
+    name: 'students.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: await writeExcel(
+      sheet.map((row) => row.map((value) => ({ value, type: String }))),
+    ).toBuffer(),
+  })
   await admin.getByText(/2 total/).waitFor()
   await admin.getByLabel('Select all eligible rows').check()
   await admin.getByText(/Assign one stop/).click()
@@ -188,9 +192,12 @@ try {
   await click(admin, 'Import Valid Students (2)')
   await admin.getByText(/2 students imported/).waitFor()
   await click(admin, 'Clear session')
-  await click(admin, 'Manage Students')
+  await click(admin, 'Search Student')
+  await findStudent.fill('eight')
   await admin.getByText(/Test Eight .*S8/).waitFor()
   assert.equal(await admin.getByText('Drivers', { exact: true }).count(), 0)
+  await findStudent.clear()
+  assert.equal(await admin.getByText(/Test Eight .*S8/).count(), 0)
   await click(admin, 'Audit')
   await admin
     .getByText(/import/i)
@@ -372,7 +379,13 @@ try {
   await click(student, 'Log out')
   await student.getByLabel('Account ID').waitFor()
   await click(admin, 'Students')
-  await click(admin, 'Manage Students')
+  await click(admin, 'Search Student')
+  await findStudent.fill('test')
+  await admin
+    .locator('.line')
+    .filter({ hasText: 'Test Student' })
+    .getByRole('button', { name: 'Select student' })
+    .click()
   await click(admin.locator('.line').filter({ hasText: 'Test Student' }), 'Suspend access')
   await admin.getByText('Restore access', { exact: true }).waitFor()
   await click(admin, 'Restore access')
