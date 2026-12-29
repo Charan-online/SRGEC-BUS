@@ -2,6 +2,12 @@ const webpush = require('web-push')
 
 function valid(sub) {
   try {
+    if (
+      typeof sub?.endpoint !== 'string' ||
+      typeof sub.keys?.p256dh !== 'string' ||
+      typeof sub.keys?.auth !== 'string'
+    )
+      return false
     const url = new URL(sub.endpoint)
     return (
       sub.endpoint.length < 2048 &&

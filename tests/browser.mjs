@@ -47,7 +47,7 @@ async function pageFor(width, height) {
   page.setDefaultTimeout(12000)
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
+    if (m.type() === 'error') errors.push(m.text() + ' ' + m.location().url)
   })
   page.on('dialog', (dialog) => dialog.accept())
   // Keep synthetic route coordinates local. Tile availability is a separate field check.
@@ -61,6 +61,12 @@ async function pageFor(width, height) {
   return page
 }
 async function check(page, name) {
+  const url = new URL(page.url())
+  assert.equal(url.origin, origin)
+  assert.equal(
+    await page.title(),
+    url.pathname.startsWith('/admin') ? 'SRGEC | Transport office' : 'SRGEC BusTrack',
+  )
   await page
     .locator('img:not(.leaflet-tile)')
     .evaluateAll((elements) => Promise.all(elements.map((img) => img.decode())))
@@ -91,7 +97,9 @@ try {
     channel: process.env.BROWSER_CHANNEL || (process.platform === 'win32' ? 'chrome' : undefined),
   })
   for (const [size, width, height] of [
+    ['compact', 320, 568],
     ['mobile', 390, 844],
+    ['tablet', 768, 1024],
     ['desktop', 1366, 900],
   ]) {
     const demo = await pageFor(width, height)
@@ -105,6 +113,13 @@ try {
     await demo.locator('.leaflet-container').waitFor()
     if (process.argv.includes('--mockups')) await demo.waitForTimeout(1600)
     await check(demo, size + '-track')
+    const picker = demo.getByRole('combobox', { name: 'Bus', exact: true })
+    await picker.selectOption('B07')
+    await demo.getByText('Route Vijayawada', { exact: true }).waitFor()
+    await picker.selectOption('B09')
+    await demo.getByText(/Live location unavailable/).waitFor()
+    await picker.selectOption('B12')
+    await demo.locator('.leaflet-container').waitFor()
     for (const path of ['route', 'pass', 'fees', 'complaints', 'profile', 'office']) {
       await demo.goto('/preview/' + path + '?role=' + (path === 'office' ? 'Admin' : 'Student'))
       await demo.locator('h1').waitFor()
@@ -247,6 +262,10 @@ try {
   await admin.getByText('1 of 1 buses shown').waitFor()
   await admin.setViewportSize({ width: 360, height: 800 })
   await check(admin, 'office-mobile')
+  const roster = admin.locator('.roster .table-scroll')
+  assert.ok(await roster.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  await roster.scrollIntoViewIfNeeded()
+  await check(admin, 'office-roster')
   assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await admin.setViewportSize({ width: 1366, height: 820 })
   await check(admin, 'office')

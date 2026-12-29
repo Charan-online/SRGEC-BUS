@@ -42,6 +42,12 @@
 [data-theme='dark'] .text-red-700 {
   color: #ffbaba;
 }
+[data-theme='dark'] .bg-red-50 {
+  background: #522436;
+}
+.skip {
+  color: var(--navy);
+}
 [data-theme='dark'] .cta,
 [data-theme='dark'] .access button[type='submit'] {
   background: #234d86;
@@ -477,6 +483,7 @@ small,
   }
   .shell {
     padding-left: 0;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
   .rail {
     display: contents;
@@ -500,6 +507,14 @@ small,
   .top .icon,
   .top .avatar {
     width: 44px;
+  }
+  .top > a:not(.avatar) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 6px;
+    flex: none;
   }
   .destinations {
     position: fixed;
@@ -530,18 +545,11 @@ small,
     padding: 16px 4%;
   }
   .hero {
-    padding: 145px 10px 10px;
-    background-size: 100% auto;
-    background-position: center 64%;
-    background-color: #cae9fc;
+    padding: 12px;
+    background-position: 20% center;
   }
   .ticket {
-    width: 100%;
-    min-width: 0;
     padding: 10px 15px 2px;
-  }
-  .quick {
-    grid-template-columns: repeat(3, 1fr);
   }
   .quick a {
     min-height: 90px;
@@ -551,14 +559,31 @@ small,
     height: 39vh;
   }
   html {
-    scroll-padding-bottom: 92px;
+    scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 640px) {
+  .hero {
+    padding: min(40vw, 210px) 10px 10px;
+    background-position: center -9vw;
+    background-size: 100% auto;
+    background-color: #cae9fc;
+  }
+  .ticket {
+    width: 100%;
+    min-width: 0;
+  }
+  .quick {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .quick a {
+    grid-column: span 2;
+  }
+  .quick a:nth-last-child(-n + 2) {
+    grid-column: span 3;
   }
 }
 @media (max-width: 540px) {
-  .hero {
-    background-position: center -35px;
-    background-size: 100% auto;
-  }
   .roles svg {
     display: none;
   }
@@ -657,6 +682,17 @@ small,
   background: #254575;
 }
 @media (max-width: 360px) {
+  .top:has(> a:not(.avatar)) .brand svg {
+    display: none;
+  }
+  .quick a {
+    grid-column: span 3;
+  }
+  .quick a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    min-height: 56px;
+  }
   .top .brand {
     font-size: 14px;
   }

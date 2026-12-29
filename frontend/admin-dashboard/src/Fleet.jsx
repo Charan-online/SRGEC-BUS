@@ -79,11 +79,11 @@ export default function Fleet({ buses, studentCount, failure, open, save }) {
               <tbody>
                 {visible.map((b) => (
                   <tr key={b.id}>
-                    <td>{b.id}</td>
-                    <td>{b.routeId}</td>
-                    <td>{b.stops.map((s) => s.name).join(' → ')}</td>
+                    <td data-label="Bus">{b.id}</td>
+                    <td data-label="Route">{b.routeId}</td>
+                    <td data-label="Stops">{b.stops.map((s) => s.name).join(' → ')}</td>
                     <td>
-                      <strong className="badge" data-status={b.status}>
+                      <strong className="badge" data-status={failure ? 'Unknown' : b.status}>
                         {failure ? 'Unknown' : b.status}
                       </strong>
                     </td>

@@ -58,6 +58,8 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
   const bus = { id: 'B1', driver: 'Driver', capacity: 1, stops }
   await call('fleet', {}, undefined, 401)
   await call('admin/buses', student, bus, 403)
+  await call('admin/buses', admin, {}, 400)
+  await call('admin/buses', admin, { ...bus, id: ['B1'] }, 400)
   await call('admin/buses', admin, { ...bus, stops: [stops[0], stops[0]] }, 400)
   for (const id of ['B1', 'B2']) await call('admin/buses', admin, { ...bus, id }, 204)
   const fleet = () => call('fleet', student)
@@ -95,6 +97,12 @@ test('assignment isolation, trip lifecycle, GPS validation and revocation', asyn
       auth: require('node:crypto').randomBytes(16).toString('base64url'),
     },
   }
+  await call(
+    'push',
+    student,
+    { subscription: { ...subscription, endpoint: [subscription.endpoint] }, minutes: 5 },
+    400,
+  )
   await call('push', student, { subscription, minutes: 5 }, 204)
   assert.equal((await call('push', student)).minutes, 5)
   for (const id of ['B1', 'B2']) await call('admin/notices', admin, { bus: id, message: id }, 204)

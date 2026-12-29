@@ -86,6 +86,19 @@ test('pending jobs survive reopen, retry transient failures and cascade on logou
   await new Promise(setImmediate)
   assert.equal(worker.stats.delivered, 1)
   assert.equal(db.prepare('SELECT count(*) AS n FROM delivery').get().n, 0)
+  // A passenger count can change between a failed send and its retry.
+  db.exec(`INSERT INTO buses VALUES('B','Driver',30,'[{"name":"A"}]',NULL,1);
+    INSERT INTO assignments VALUES('S','B','A');
+    INSERT INTO trips(bus,started,stops) SELECT id,0,stops FROM buses;
+    INSERT INTO reminders VALUES('sid',1);
+    INSERT INTO delivery(sid,bus,trip,stop,message,expires,due)
+      VALUES('sid','B',1,'A','{}',9999999999999,0)`)
+  db.prepare('INSERT INTO loads VALUES(1,30,?)').run(Date.now())
+  worker.drain()
+  await new Promise(setImmediate)
+  assert.equal(worker.stats.discarded, 1)
+  assert.equal(worker.stats.delivered, 1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM reminders').get().n, 0)
   db.exec(
     "INSERT INTO delivery(sid,message,expires,due) VALUES('sid','{}',9999999999999,0); DELETE FROM sessions",
   )

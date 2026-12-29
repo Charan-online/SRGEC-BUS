@@ -123,13 +123,22 @@ th,
 .actions {
   border-color: var(--edge);
 }
-.roster td:nth-child(3) {
-  white-space: normal;
-  min-width: 160px;
+@media (width > 680px) {
+  .roster td:nth-child(3) {
+    white-space: normal;
+    min-width: 160px;
+  }
 }
 .badge[data-status='Cancelled'] {
   color: #971829;
   background: #ffe3e4;
+}
+.badge:is([data-status='Idle'], [data-status='Unknown']),
+.skip {
+  color: var(--navy);
+}
+button.warning:hover {
+  background: #ffedd5;
 }
 [data-theme='dark'] .ready {
   color: #89eab3;
@@ -214,5 +223,40 @@ nav button {
   }
   .roster {
     max-width: 100%;
+  }
+  .roster table,
+  .roster tbody {
+    display: block;
+  }
+  .roster thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .roster tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 12px 4px;
+    border-top: 1px solid var(--edge);
+  }
+  .roster tbody td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    min-width: 0;
+  }
+  .roster td[data-label] {
+    grid-column: 1 / -1;
+  }
+  .roster td[data-label]::before {
+    content: attr(data-label) ' ';
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .roster td:nth-child(4) {
+    align-self: center;
   }
 }

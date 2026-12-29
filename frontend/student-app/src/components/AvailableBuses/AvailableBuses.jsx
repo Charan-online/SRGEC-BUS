@@ -57,7 +57,7 @@ export default function AvailableBuses() {
             onChange={(e) => select(e.target.value)}
           >
             {buses.map((b) => (
-              <option key={b.id}>
+              <option key={b.id} value={b.id}>
                 {b.id} / {b.stop ? boarding(b, now) : b.status}
               </option>
             ))}

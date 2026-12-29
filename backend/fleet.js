@@ -80,8 +80,7 @@ function devices(app, db) {
   app.post('/api/gps/:action', (req, res) => {
     const token = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
     const bus =
-      token &&
-      db.prepare('SELECT id,stops FROM buses WHERE device=? AND enabled=1').get(digest(token))
+      token && db.prepare('SELECT id,stops FROM buses WHERE device=? AND enabled=1').get(digest(token))
     if (!bus) return reject(res, 'Unknown or disabled device', 401)
     const action = req.params.action
     if (action !== 'identify')
@@ -240,6 +239,7 @@ function fleet(app, db) {
   })
   app.post('/api/admin/buses', (req, res) => {
     const { id, driver, capacity, stops, enabled = true } = req.body || {}
+    if (!validId(id)) return reject(res, 'Check bus ID')
     const old = db.prepare('SELECT routeId FROM routed WHERE id=?').get(id)?.routeId
     const plan = db.prepare('SELECT * FROM service WHERE bus=?').get(id)
     const { direction = plan?.direction ?? 'college', departure = plan?.departure ?? '' } = req.body
@@ -252,7 +252,6 @@ function fleet(app, db) {
     const routeId = req.body?.routeId || old || id
     if (
       !validId(routeId) ||
-      !validId(id) ||
       !label(driver) ||
       !Number.isInteger(capacity) ||
       capacity < 1 ||

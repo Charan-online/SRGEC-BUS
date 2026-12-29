@@ -8,6 +8,8 @@ module.exports = function outbox(db, send, vapidDetails) {
    AND NOT EXISTS(SELECT 1 FROM suspended WHERE student=s.user_id)
    AND (? IS NULL OR EXISTS(SELECT 1 FROM eligible WHERE student=s.user_id AND bus=? AND (? IS NULL OR stop=?)))`)
   const drop = db.prepare('DELETE FROM delivery WHERE id=?')
+  const full = db.prepare(`SELECT 1 FROM loads l JOIN trips t ON t.id=l.trip
+    JOIN buses b ON b.id=t.bus WHERE l.trip=? AND l.updated>? AND l.passengers>=b.capacity`)
   let active = 0
   const stats = { delivered: 0, retried: 0, discarded: 0 }
   async function deliver(job) {
@@ -24,6 +26,12 @@ module.exports = function outbox(db, send, vapidDetails) {
         )
         .get(job.trip, job.stop)
     if (!sub || !activeTrip || ttl <= 0) {
+      stats.discarded++
+      return drop.run(job.id)
+    }
+    if (job.trip && full.get(job.trip, now - 300000)) {
+      // A future GPS update can issue a fresh reminder if seats become available again.
+      db.prepare('DELETE FROM reminders WHERE sid=? AND trip=?').run(job.sid, job.trip)
       stats.discarded++
       return drop.run(job.id)
     }

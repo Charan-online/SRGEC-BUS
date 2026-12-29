@@ -29,7 +29,7 @@ function MovingBus({ bus }) {
       radius={11}
       pathOptions={{ color: 'white', fillColor: '#047857', fillOpacity: 1 }}
     >
-      <Tooltip permanent direction="left">
+      <Tooltip permanent direction="auto">
         Bus {bus.id}
       </Tooltip>
       <Popup>Bus {bus.id}</Popup>
@@ -86,10 +86,7 @@ export default function LiveMap() {
               fillOpacity: 1,
             }}
           >
-            <Tooltip
-              permanent={stop.name === bus.stop || i === bus.stops.length - 1}
-              direction={i === bus.stops.length - 1 ? 'left' : 'right'}
-            >
+            <Tooltip permanent={stop.name === bus.stop || i === bus.stops.length - 1} direction="auto">
               {stop.name}
               {stop.name === bus.stop ? ' · Your stop' : ''}
             </Tooltip>
