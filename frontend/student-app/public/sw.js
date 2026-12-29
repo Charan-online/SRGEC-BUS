@@ -6,7 +6,7 @@ self.addEventListener('install',event=>event.waitUntil(
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
   if(url.origin!==self.location.origin || event.request.mode!=='navigate' ||
-    !/^\/(dashboard|route|tracking|profile|settings|notifications|offline\.html)?\/?$/.test(url.pathname)) return
+    !/^\/(dashboard|route|tracking|profile|settings|pass|fees|complaints|notifications|offline\.html)?\/?$/.test(url.pathname)) return
   event.respondWith(fetch(event.request).catch(()=>caches.match('/offline.html')))
 })
 self.addEventListener('push',event=>{

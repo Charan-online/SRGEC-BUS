@@ -28,7 +28,7 @@ function collect(folder){
 }
 for(const file of candidates) {
   if (/^backend\/[\w.-]+\.js$/.test(file) || /^tests\/[\w.-]+\.mjs$/.test(file) ||
-    /^frontend\/(student-app|admin-dashboard)\/(index\.html|package(-lock)?\.json|(vite|eslint)\.config\.js|(public|src)\/[\w./-]+\.(js|jsx|css|png|svg|webp|webmanifest|html))$/.test(file))
+    /^frontend\/(student-app|admin-dashboard)\/(index\.html|package(-lock)?\.json|(vite|eslint)\.config\.js|(public|src)\/[\w./-]+\.(js|jsx|css|jpeg|png|svg|webp|webmanifest|html))$/.test(file))
     files.add(file)
 }
 for (const file of files) {
@@ -57,10 +57,10 @@ const runtime = new Set([...files].filter(file=>
 for (const app of ['student-app','admin-dashboard']) {
   const folder = 'frontend/'+app+'/dist'
   runtime.add(folder+'/index.html')
-  if(app==='student-app') for(const asset of ['bus192.png','bus512.png','sw.js','manifest.webmanifest','offline.html'])
+  if(app==='student-app') for(const asset of ['bus192.png','bus512.png','college.jpeg','campus.png','rider.png','sw.js','manifest.webmanifest','offline.html'])
     runtime.add(folder+'/'+asset)
   for(const asset of readdirSync(folder+'/assets')){
-    assert.match(asset,/^[a-zA-Z0-9_.-]+\.(js|css|png|svg|webp)$/)
+    assert.match(asset,/^[a-zA-Z0-9_.-]+\.(js|css|png|svg|webp|woff2)$/)
     runtime.add(folder+'/assets/'+asset)
   }
 }

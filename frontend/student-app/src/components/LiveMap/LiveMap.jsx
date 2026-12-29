@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState, useRef } from 'react'
-import { MapContainer, TileLayer, CircleMarker, Popup, Polyline, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, Polyline, useMap } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useBus } from '../../hooks/useBus'
 
@@ -29,6 +29,9 @@ function MovingBus({ bus }) {
       radius={11}
       pathOptions={{ color: 'white', fillColor: '#047857', fillOpacity: 1 }}
     >
+      <Tooltip permanent direction="left">
+        Bus {bus.id}
+      </Tooltip>
       <Popup>Bus {bus.id}</Popup>
     </CircleMarker>
   )
@@ -47,7 +50,7 @@ function Follow({ lat, lng }) {
 
 export default function LiveMap() {
   const { bus } = useBus()
-  const [follow, setFollow] = useState(true)
+  const [follow, setFollow] = useState(false)
   const [error, setError] = useState(false)
   const { lat, lng } = bus.location
   const points = bus.stops.map((s) => [s.lat, s.lng])
@@ -61,8 +64,8 @@ export default function LiveMap() {
         </label>
       </div>
       <MapContainer
-        center={[lat, lng]}
-        zoom={14}
+        bounds={[...points, [lat, lng]]}
+        boundsOptions={{ padding: [36, 36], maxZoom: 15 }}
         scrollWheelZoom={false}
         className="h-[45vh] min-h-64 w-full isolate rounded-xl"
       >
@@ -76,9 +79,20 @@ export default function LiveMap() {
           <CircleMarker
             key={stop.name}
             center={points[i]}
-            radius={6}
-            pathOptions={{ color: '#1d4ed8', fillColor: 'white', fillOpacity: 1 }}
+            radius={stop.name === bus.stop ? 10 : 6}
+            pathOptions={{
+              color: '#1d4ed8',
+              fillColor: stop.name === bus.stop ? '#FFB000' : 'white',
+              fillOpacity: 1,
+            }}
           >
+            <Tooltip
+              permanent={stop.name === bus.stop || i === bus.stops.length - 1}
+              direction={i === bus.stops.length - 1 ? 'left' : 'right'}
+            >
+              {stop.name}
+              {stop.name === bus.stop ? ' · Your stop' : ''}
+            </Tooltip>
             <Popup>{stop.name}</Popup>
           </CircleMarker>
         ))}
@@ -86,7 +100,8 @@ export default function LiveMap() {
         {follow && <Follow lat={lat} lng={lng} />}
       </MapContainer>
       <p className="text-sm text-slate-600 mt-3">
-        Green marker · Bus {bus.id} ({lat.toFixed(5)}, {lng.toFixed(5)})
+        Updated {bus.at ? new Date(bus.at).toLocaleTimeString('en-IN') : 'time unavailable'} · Green
+        marker · Bus {bus.id} ({lat.toFixed(5)}, {lng.toFixed(5)})
       </p>
       <p className="text-sm text-slate-600">Dashed line · Planned stop sequence</p>
       {error && <p role="status">Some map tiles could not load.</p>}

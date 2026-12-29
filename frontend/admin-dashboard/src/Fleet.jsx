@@ -1,3 +1,4 @@
+import { BusFront, Radio, WifiOff, Users } from 'lucide-react'
 import { useState } from 'react'
 
 const when = (value) => new Date(value).toLocaleString('en-IN')
@@ -17,12 +18,13 @@ export default function Fleet({ buses, studentCount, failure, open, save }) {
       <h1>Fleet overview</h1>
       <div className="metrics">
         {[
-          ['Buses', buses.length],
-          ['Live', buses.filter((b) => b.location).length],
-          ['Offline', buses.filter((b) => b.status === 'Offline').length],
-          ['Students', studentCount],
-        ].map(([label, n]) => (
+          ['Buses', buses.length, BusFront],
+          ['Live', buses.filter((b) => b.location).length, Radio],
+          ['Offline', buses.filter((b) => b.status === 'Offline').length, WifiOff],
+          ['Students', studentCount, Users],
+        ].map(([label, n, Icon]) => (
           <div key={label}>
+            <Icon size={22} />
             {label}
             <strong>{failure ? '—' : n}</strong>
           </div>
@@ -62,6 +64,41 @@ export default function Fleet({ buses, studentCount, failure, open, save }) {
       <p role="region" aria-label="Fleet results" aria-live="polite">
         {visible.length} of {buses.length} buses shown
       </p>
+      {visible.length > 0 && (
+        <section className="roster">
+          <h2>Routes & stops</h2>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {['Bus', 'Route', 'Stops', 'Status', 'Manage'].map((label) => (
+                    <th key={label}>{label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((b) => (
+                  <tr key={b.id}>
+                    <td>{b.id}</td>
+                    <td>{b.routeId}</td>
+                    <td>{b.stops.map((s) => s.name).join(' → ')}</td>
+                    <td>
+                      <strong className="badge" data-status={b.status}>
+                        {failure ? 'Unknown' : b.status}
+                      </strong>
+                    </td>
+                    <td>
+                      <button disabled={!!b.trip} onClick={() => open('Add bus', b)}>
+                        Edit route
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {visible.map((b) => (
         <section key={b.id} aria-label={'Bus ' + b.id}>
           <div className="line">

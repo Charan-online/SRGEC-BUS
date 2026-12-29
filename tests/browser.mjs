@@ -51,12 +51,13 @@ async function pageFor(width, height) {
   })
   page.on('dialog', (dialog) => dialog.accept())
   // Keep synthetic route coordinates local. Tile availability is a separate field check.
-  await page.route('https://tile.openstreetmap.org/**', (route) =>
-    route.fulfill({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="100%" height="100%" fill="#e4ede8"/></svg>',
-    }),
-  )
+  if (!process.argv.includes('--mockups'))
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="100%" height="100%" fill="#e4ede8"/></svg>',
+      }),
+    )
   return page
 }
 async function check(page, name) {
@@ -77,7 +78,7 @@ async function login(page, id, secret = password) {
   await page.goto('/tracking')
   await page.getByLabel('Account ID').fill(id)
   await page.getByLabel('Password', { exact: true }).fill(secret)
-  await page.getByRole('button', { name: 'Login' }).click()
+  await page.getByRole('button', { name: 'Sign in' }).click()
 }
 const click = (page, name) => page.getByRole('button', { name, exact: true }).click()
 try {
@@ -89,6 +90,36 @@ try {
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || (process.platform === 'win32' ? 'chrome' : undefined),
   })
+  for (const [size, width, height] of [
+    ['mobile', 390, 844],
+    ['desktop', 1366, 900],
+  ]) {
+    const demo = await pageFor(width, height)
+    await demo.goto('/')
+    await demo.getByText('Welcome back', { exact: true }).waitFor()
+    await check(demo, size + '-login')
+    await demo.getByText(/Explore student demo/).click()
+    await demo.getByText(/Welcome back, Sai/).waitFor()
+    await check(demo, size + '-home')
+    await click(demo, 'Track Bus')
+    await demo.locator('.leaflet-container').waitFor()
+    if (process.argv.includes('--mockups')) await demo.waitForTimeout(1600)
+    await check(demo, size + '-track')
+    for (const path of ['route', 'pass', 'fees', 'complaints', 'profile', 'office']) {
+      await demo.goto('/preview/' + path + '?role=' + (path === 'office' ? 'Admin' : 'Student'))
+      await demo.locator('h1').waitFor()
+      if (path === 'route') await demo.locator('summary').first().click()
+      await check(demo, size + '-' + path)
+    }
+    await click(demo, 'Dark mode')
+    await check(demo, size + '-dark')
+    await demo.close()
+  }
+  if (process.argv.includes('--mockups')) {
+    await browser.close()
+    close()
+    process.exit(0)
+  }
   const admin = await pageFor(1366, 820)
   await login(admin, 'office')
   await admin.getByText('Fleet overview').waitFor()

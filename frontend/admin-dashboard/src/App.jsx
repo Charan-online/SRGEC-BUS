@@ -5,7 +5,31 @@ import Operations from './Operations'
 import useOffice from './useOffice'
 import Fleet from './Fleet'
 import { useState } from 'react'
+import '@fontsource-variable/inter'
+import {
+  BusFront,
+  Bus,
+  PlusCircle,
+  Users,
+  Megaphone,
+  Route,
+  ClipboardList,
+  Activity,
+  Moon,
+  Sun,
+} from 'lucide-react'
 import './App.css'
+import './office.css'
+const icons = {
+  Fleet: Bus,
+  'Add bus': PlusCircle,
+  Students: Users,
+  Alerts: Megaphone,
+  Trips: Route,
+  Audit: ClipboardList,
+  Operations: Activity,
+}
+document.documentElement.dataset.theme = localStorage.getItem('bt-theme') || 'light'
 
 const when = (value) => new Date(value).toLocaleString('en-IN')
 function BusEditor({ bus, save, buses }) {
@@ -280,6 +304,7 @@ function Students({ records, buses, save }) {
 }
 
 export default function App() {
+  const [dark, toggle] = useState(document.documentElement.dataset.theme === 'dark')
   const [tab, setTab] = useState('Fleet')
   const [edit, setEdit] = useState(null)
   const [message, setMessage] = useState('')
@@ -336,8 +361,20 @@ export default function App() {
       <header>
         <div className="bar">
           <strong>
-            SRGEC <span>Transport office</span>
+            SRGEC BusTrack <span>Transport office</span>
           </strong>
+          <button
+            aria-label="Dark mode"
+            aria-pressed={dark}
+            onClick={() => {
+              const value = dark ? 'light' : 'dark'
+              document.documentElement.dataset.theme = value
+              localStorage.setItem('bt-theme', value)
+              toggle(!dark)
+            }}
+          >
+            {dark ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
           <a href="/dashboard">Tracking map</a>
           <button
             disabled={busy}
@@ -361,11 +398,18 @@ export default function App() {
       </header>
       <main id="office" tabIndex={-1}>
         <nav aria-label="Office sections">
-          {['Fleet', 'Add bus', 'Students', 'Alerts', 'Trips', 'Audit', 'Operations'].map((name) => (
-            <button disabled={busy} key={name} aria-pressed={tab === name} onClick={() => open(name)}>
-              {name}
-            </button>
-          ))}
+          <strong>
+            <BusFront /> SRGEC BusTrack
+          </strong>
+          {['Fleet', 'Add bus', 'Students', 'Alerts', 'Trips', 'Audit', 'Operations'].map((name) => {
+            const Icon = icons[name]
+            return (
+              <button disabled={busy} key={name} aria-pressed={tab === name} onClick={() => open(name)}>
+                <Icon size={19} />
+                {name}
+              </button>
+            )
+          })}
         </nav>
         {message && <p role="status">{message}</p>}
         {token && (
@@ -387,7 +431,7 @@ export default function App() {
               . Contact the driver or end the trip in Fleet.
             </p>
           )}
-        {!data && !failure && <p>Loading office data…</p>}
+        {!data && !failure && <p className="skeleton">Loading office data…</p>}
 
         {data && (
           <fieldset id="office-content" tabIndex={-1} disabled={busy || failure}>

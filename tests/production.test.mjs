@@ -91,7 +91,7 @@ test(
         const page = await fetch(origin + route)
         assert.equal(page.status, 200)
         const html = await page.text()
-        assert.match(html, route === '/admin/' ? /Transport office/ : /SRGEC BUS/)
+        assert.match(html, route === '/admin/' ? /Transport office/ : /SRGEC BusTrack/)
         const scripts = [...html.matchAll(/src="([^"]+\.js)"/g)]
         assert.ok(scripts.length)
         for (const [, src] of scripts) {

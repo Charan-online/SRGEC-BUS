@@ -1,4 +1,5 @@
-﻿import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
+﻿import { useEffect } from 'react'
+import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import ProtectedRoute from '../components/ProtectedRoute/ProtectedRoute'
 import Navbar from '../components/Navbar/Navbar'
 import { BusProvider } from '../context/BusContext'
@@ -11,12 +12,17 @@ import Notifications from '../pages/Notifications/Notifications'
 import Profile from '../pages/Profile/Profile'
 import Settings from '../pages/Settings/Settings'
 
+import { Preview, PreviewOffice } from '../Preview'
+import Services from '../Services'
 function Layout() {
   const { loading, failed, refresh } = useBus()
   const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
   const independent = ['/profile', '/settings'].includes(pathname)
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 pb-24 wrap-anywhere">
+    <div className="shell min-h-screen bg-slate-100 text-slate-900 pb-24 wrap-anywhere">
       <a href="#content" className="skip">
         Skip navigation
       </a>
@@ -36,7 +42,9 @@ function Layout() {
         {independent || (!loading && !failed) ? (
           <Outlet />
         ) : loading ? (
-          <p role="status">Loading transport data…</p>
+          <p className="skeleton" role="status">
+            Loading transport data…
+          </p>
         ) : null}
       </main>
     </div>
@@ -44,15 +52,16 @@ function Layout() {
 }
 
 export default function AppRoutes() {
+  const Provider = location.pathname.startsWith('/preview/') ? Preview : BusProvider
   return (
     <Routes>
       <Route path="/" element={<Login />} />
       <Route
         element={
           <ProtectedRoute>
-            <BusProvider>
+            <Provider>
               <Layout />
-            </BusProvider>
+            </Provider>
           </ProtectedRoute>
         }
       >
@@ -60,8 +69,12 @@ export default function AppRoutes() {
         <Route path="/tracking" element={<LiveTracking />} />
         <Route path="/route" element={<RouteDetails />} />
         <Route path="/notifications" element={<Notifications />} />
+        {['pass', 'fees', 'complaints'].map((page) => (
+          <Route key={page} path={'/' + page} element={<Services page={page} />} />
+        ))}
+        {Provider === Preview && <Route path="/office" element={<PreviewOffice />} />}
         <Route path="/profile" element={<Profile />} />
-        <Route path="/settings" element={<Settings />} />
+        {Provider !== Preview && <Route path="/settings" element={<Settings />} />}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

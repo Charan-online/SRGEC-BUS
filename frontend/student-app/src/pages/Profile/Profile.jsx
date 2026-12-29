@@ -1,8 +1,10 @@
-﻿import useAuth from '../../hooks/UseAuth'
+﻿import { Link } from 'react-router-dom'
+import { Language } from '../../Kit'
+import useAuth from '../../hooks/UseAuth'
 import { useBus } from '../../hooks/useBus'
 import AccountActions from '../../components/AccountActions/AccountActions'
 export default function Profile() {
-  const { user } = useAuth()
+  const { user, preview, logout } = useAuth()
   const { buses } = useBus()
   return (
     <>
@@ -23,7 +25,26 @@ export default function Profile() {
           Transport office
         </a>
       )}
-      <AccountActions />
+      <section className="panel space-y-3">
+        <Language />
+        {preview && (
+          <label className="field">
+            <input type="checkbox" /> Demo arrival reminders
+          </label>
+        )}
+        {!preview && (
+          <Link className="cta" to="/settings">
+            Notification preferences
+          </Link>
+        )}
+      </section>
+      {preview ? (
+        <button className="cta" onClick={logout}>
+          Log out
+        </button>
+      ) : (
+        <AccountActions />
+      )}
     </>
   )
 }

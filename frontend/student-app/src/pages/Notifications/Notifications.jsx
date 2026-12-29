@@ -5,7 +5,7 @@ export default function Notifications({ limit = 50 }) {
   return (
     <section className="panel">
       <div className="flex justify-between">
-        <h2>Transport alerts</h2>
+        <h2>Announcements</h2>
         {notices.length > limit && (
           <Link className="text-blue-700" to="/notifications">
             View all
