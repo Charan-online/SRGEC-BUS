@@ -68,6 +68,12 @@ export function RouteMap({ rows, setRows }) {
 export function Import({ save }) {
   const [rows, set] = useState([])
   const [error, warn] = useState('')
+  const [imported, setImported] = useState(0)
+  const fileInput = useRef(null)
+  const confirmation = useRef(null)
+  useEffect(() => {
+    if (imported) confirmation.current?.scrollIntoView({ block: 'nearest' })
+  }, [imported])
   return (
     <section>
       <h2>Import students</h2>
@@ -76,11 +82,13 @@ export function Import({ save }) {
         character passwords. Maximum 50 rows.
       </p>
       <input
+        ref={fileInput}
         type="file"
         accept=".csv"
         aria-label="Student CSV"
         onChange={(e) => {
           const file = e.target.files[0]
+          setImported(0)
           set([])
           warn('')
           if (!file) return
@@ -101,17 +109,26 @@ export function Import({ save }) {
           })
         }}
       />
-      <p role="alert">{error}</p>
+      {error && <p role="alert">{error}</p>}
+      {imported > 0 && (
+        <p role="status" className="import-success" ref={confirmation}>
+          CSV upload successful. {imported} {imported === 1 ? 'student' : 'students'} imported.
+        </p>
+      )}
       {!!rows.length && (
         <>
           <p>{rows.map((r) => r.id).join(', ')}</p>
           <button
             type="button"
             onClick={async () => {
-              if (await save('import', { rows })) set([])
+              if (await save('import', { rows })) {
+                if (fileInput.current) fileInput.current.value = ''
+                setImported(rows.length)
+                set([])
+              }
             }}
           >
-            Import {rows.length} students
+            Import {rows.length} {rows.length === 1 ? 'student' : 'students'}
           </button>
         </>
       )}

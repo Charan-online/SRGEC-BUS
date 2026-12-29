@@ -287,7 +287,7 @@ export default function App() {
       const result = await api('admin/' + path, body)
       if (path === 'buses') open('Fleet')
       if (result?.token) setToken(body.id + ' · ' + result.token)
-      setMessage('Changes saved.')
+      if (path !== 'import') setMessage('Changes saved.')
       setRevision((n) => n + 1)
       return true
     } catch (error) {

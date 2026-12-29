@@ -137,8 +137,9 @@ try {
     mimeType: 'text/csv',
     buffer: Buffer.from('id,name,password,route,stop\nS8,Test Eight,' + password + ',B12,Station'),
   })
-  await click(admin, 'Import 1 students')
+  await click(admin, 'Import 1 student')
   await admin.getByText(/Test Eight .*S8/).waitFor()
+  await admin.getByText('CSV upload successful. 1 student imported.').waitFor()
   assert.equal(await admin.getByText('Drivers', { exact: true }).count(), 0)
   await click(admin, 'Audit')
   await admin
