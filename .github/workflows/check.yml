@@ -18,6 +18,8 @@ jobs:
       - run: npm ci --prefix backend
       - run: npm ci --prefix frontend/student-app
       - run: npm ci --prefix frontend/admin-dashboard
+      - name: Check documentation links
+        run: node deployment/check-docs.mjs
       - run: npm run format:check && npm run lint && npm run build && npm run test:coverage
       - run: npm run test:rush
       - run: npm run test:browser
@@ -26,7 +28,7 @@ jobs:
       - run: |
           curl -kfSs --retry 8 --retry-all-errors https://localhost/api/health | grep '"ok":1'
           curl -kfSs https://localhost/admin/ | grep 'Transport office'
-          curl -kfSs https://localhost/tracking | grep 'SRGEC BUS'
+          curl -kfSs https://localhost/tracking | grep -F '<title>SRGEC BusTrack</title>'
       - if: failure()
         run: docker compose logs
       - if: always()

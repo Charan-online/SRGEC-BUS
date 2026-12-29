@@ -8,6 +8,12 @@ import assert from 'node:assert/strict'
 // Use an explicit allowlist. Never package a working database, .env or local dependencies.
 const tripReport = 'docs/reports/SRGEC-BUS-Phase-5.pdf'
 const files = new Set([
+  'CONTRIBUTING.md','SECURITY.md','.github/pull_request_template.md',
+  'deployment/check-docs.mjs','deployment/runtime/README.md',
+  'docs/DEVELOPMENT.md','docs/OPERATIONS.md','docs/OFFICE.md','docs/bustrack/README.md',
+  ...['desktop','mobile'].flatMap(size =>
+    ['login','home','track','route','pass','fees','complaints','profile','office','dark']
+      .map(screen => 'docs/bustrack/'+size+'-'+screen+'.png')),
   '.gitattributes','docs/reports/README.md','docs/reports/SRGEC-BUS-Project-Report.pdf',
   'docs/reports/SRGEC-BUS-Hiring-Review.pdf',
   ...Array.from({length:8},(_,i)=>'docs/reports/SRGEC-BUS-Phase-'+(i+1)+'.pdf'),
@@ -41,17 +47,22 @@ for (const file of files) {
   }
 }
 mkdirSync('dist',{recursive:true})
-function archive(name,entries){
+function archive(name,entries,runtimeGuide=false){
   const output = 'dist/'+name+'.tar.gz'
   for (const file of entries) assert.ok(lstatSync(file).isFile(),file)
-  execFileSync('tar',['-czf',output,'-T','-'],{input:[...entries].sort().join('\n')+'\n'})
+  const extra = runtimeGuide ? ['-C','deployment/runtime','README.md'] : []
+  const expected = [...entries].sort()
+  execFileSync('tar',['-czf',output,...expected,...extra])
+  if (runtimeGuide) expected.push('README.md')
+  const actual = execFileSync('tar',['-tzf',output],{encoding:'utf8'}).trim().split(/\r?\n/)
+  assert.deepEqual(actual.sort(),expected.sort(),output+' contents')
   const hash = createHash('sha256').update(readFileSync(output)).digest('hex')
   writeFileSync(output+'.sha256',hash+'  '+name+'.tar.gz\n')
-  console.log(output,entries.size,'files',hash)
+  console.log(output,actual.length,'files',hash)
 }
 verifyBundles()
 const runtime = new Set([...files].filter(file=>
-  ['package.json','package-lock.json','README.md','.env.example','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service'].includes(file) ||
+  ['package.json','package-lock.json','SECURITY.md','docs/OPERATIONS.md','docs/OFFICE.md','.env.example','gps-tracker/README.md','gps-tracker/background.cjs','gps-tracker/srgec-bus.service'].includes(file) ||
   file===tripReport || (file.startsWith('backend/') && !file.endsWith('.test.js'))
 ))
 for (const app of ['student-app','admin-dashboard']) {
@@ -65,4 +76,4 @@ for (const app of ['student-app','admin-dashboard']) {
   }
 }
 archive('srgec-bus',files)
-archive('srgec-node',runtime)
+archive('srgec-node',runtime,true)
